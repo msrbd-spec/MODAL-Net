@@ -1,81 +1,28 @@
-S7 test run on server: after fixing read-only file modes (WinSCP had made configs/config.yaml etc. 444), full suite = __3 failed, 229 passed__ (was 3 failed, 199 passed, 31 errors). The only failures are `tests/test_external_sustech.py::test_loader_excludes_grade5_and_resolves_images[jpg/stem/int]` — DEV stratified counts come out `[1,2,3,4]` instead of `[2,2,2,2,2]`. Server env: Python 3.9.16, scikit-learn 1.6.1, numpy 2.0.2, pandas 2.3.3. Plus paste this block:
-
-        assert list(fr['id_code']) == sorted(fr['id_code'])
-        assert 'sustech_0006' not in set(fr['id_code']), 'image 6 has ICDR grade 5 (laser spots / scars)'
-        dev, test = raw_frame(cfg, 'sustech', 'dev'), raw_frame(cfg, 'sustech', 'test')
-        assert set(dev['id_code']).isdisjoint(test['id_code']) and len(dev) + len(test) == 50
-        assert len(dev) == 10, 'DEV = one fold of 5 = 20 %'
->       assert sorted(dev['diagnosis'].value_counts().tolist()) == [2, 2, 2, 2, 2], 'stratified by grade'
-E       AssertionError: stratified by grade
-E       assert [1, 2, 3, 4] == [2, 2, 2, 2, 2]
-E         
-E         At index 0 diff: 1 != 2
-E         Right contains one more item: 2
-E         Use -v to get more diff
-
-/home/sr5/imam.bokhary/project/LTA/Prepare_Data/envs/DR/tests/test_external_sustech.py:102: AssertionError
-_________ test_loader_excludes_grade5_and_resolves_images[False-stem] __________
-
-tmp_path = PosixPath('/tmp/pytest-of-imam.bokhary/pytest-1/test_loader_excludes_grade5_an1')
-header = False, names = 'stem'
-capsys = <_pytest.capture.CaptureFixture object at 0x152e6088d250>
-
-    @pytest.mark.parametrize('header,names', [(True, 'jpg'), (False, 'stem'), (True, 'int')])
-    def test_loader_excludes_grade5_and_resolves_images(tmp_path, header, names, capsys):
-        from src.data.external import raw_frame, sustech_all, read_sustech_labels
-        import src.data.external as E
-        cfg = yaml.safe_load(open('configs/config.yaml'))
-        cfg['paths']['sustech'] = build_sustech(str(tmp_path), header=header, names=names)
-        lab = read_sustech_labels(cfg)
-        out = capsys.readouterr().out
-        assert ('header found' in out) == header and 'using column 2' in out
-        assert len(lab) == 60 and lab['grade'].max() == 5
-        fr, info = sustech_all(cfg)
-        assert len(fr) == 50 and fr['diagnosis'].between(0, 4).all() and info['n_excluded_by_grade'] == 10
-        assert fr['id_code'].str.match(r'^sustech_\d{4}$').all() and fr['path'].map(os.path.isfile).all()
-        assert (fr['group'] == fr['id_code']).all(), 'no patient ids: one group per image'
-        assert list(fr['id_code']) == sorted(fr['id_code'])
-        assert 'sustech_0006' not in set(fr['id_code']), 'image 6 has ICDR grade 5 (laser spots / scars)'
-        dev, test = raw_frame(cfg, 'sustech', 'dev'), raw_frame(cfg, 'sustech', 'test')
-        assert set(dev['id_code']).isdisjoint(test['id_code']) and len(dev) + len(test) == 50
-        assert len(dev) == 10, 'DEV = one fold of 5 = 20 %'
-
-__________ test_loader_excludes_grade5_and_resolves_images[True-int] ___________
-
-tmp_path = PosixPath('/tmp/pytest-of-imam.bokhary/pytest-1/test_loader_excludes_grade5_an2')
-header = True, names = 'int'
-capsys = <_pytest.capture.CaptureFixture object at 0x152e5c3766d0>
-
-    @pytest.mark.parametrize('header,names', [(True, 'jpg'), (False, 'stem'), (True, 'int')])
-    def test_loader_excludes_grade5_and_resolves_images(tmp_path, header, names, capsys):
-        from src.data.external import raw_frame, sustech_all, read_sustech_labels
-        import src.data.external as E
-        cfg = yaml.safe_load(open('configs/config.yaml'))
-        cfg['paths']['sustech'] = build_sustech(str(tmp_path), header=header, names=names)
-        lab = read_sustech_labels(cfg)
-        out = capsys.readouterr().out
-        assert ('header found' in out) == header and 'using column 2' in out
-        assert len(lab) == 60 and lab['grade'].max() == 5
-        fr, info = sustech_all(cfg)
-        assert len(fr) == 50 and fr['diagnosis'].between(0, 4).all() and info['n_excluded_by_grade'] == 10
-        assert fr['id_code'].str.match(r'^sustech_\d{4}$').all() and fr['path'].map(os.path.isfile).all()
-        assert (fr['group'] == fr['id_code']).all(), 'no patient ids: one group per image'
-        assert list(fr['id_code']) == sorted(fr['id_code'])
-        assert 'sustech_0006' not in set(fr['id_code']), 'image 6 has ICDR grade 5 (laser spots / scars)'
-        dev, test = raw_frame(cfg, 'sustech', 'dev'), raw_frame(cfg, 'sustech', 'test')
-        assert set(dev['id_code']).isdisjoint(test['id_code']) and len(dev) + len(test) == 50
-        assert len(dev) == 10, 'DEV = one fold of 5 = 20 %'
->       assert sorted(dev['diagnosis'].value_counts().tolist()) == [2, 2, 2, 2, 2], 'stratified by grade'
-E       AssertionError: stratified by grade
-E       assert [1, 2, 3, 4] == [2, 2, 2, 2, 2]
-E         
-E         At index 0 diff: 1 != 2
-E         Right contains one more item: 2
-E         Use -v to get more diff
-
-/home/sr5/imam.bokhary/project/LTA/Prepare_Data/envs/DR/tests/test_external_sustech.py:102: AssertionError
-=========================== short test summary info ============================
-FAILED tests/test_external_sustech.py::test_loader_excludes_grade5_and_resolves_images[True-jpg]
-FAILED tests/test_external_sustech.py::test_loader_excludes_grade5_and_resolves_images[False-stem]
-FAILED tests/test_external_sustech.py::test_loader_excludes_grade5_and_resolves_images[True-int]
-3 failed, 230 passed in 742.77s (0:12:22)
+> S7 update. Your `src/data/external.py` patch worked — the `102: AssertionError` stratified-split failures are gone (md5 of patched file: run `md5sum src/data/external.py`).
+>
+> But `tests/test_external_sustech.py` still shows 7 failures, all with a **new, server-only cause**, not test logic:
+>
+> ```
+> TypeError: argument should be a str object or an os.PathLike object returning str, not <class 'bytes'>
+>   File "messagestream.pyx", line 91, in scipy._lib.messagestream.MessageStream.close
+>   File ".../tests/conftest.py", line 65, in guarded
+>     _guard(path, f'run os.{_n} on')
+>   File ".../tests/conftest.py", line 49, in _guard
+>     tgt = Path(target).resolve()
+> ```
+>
+> Cause: scipy's `MessageStream.__dealloc__` calls `os.remove(bytes_path)` during garbage collection; your `_protect_artifacts` guard in `tests/conftest.py` monkeypatches `os.remove`/`os.unlink` and runs `Path(target)`, which raises TypeError on bytes under Python 3.9. Pytest turns that into a test failure; GC timing decides which tests get hit (7 of 18 here, not always the same ones).
+>
+> `-p no:unraisableexception` does **not** help — same 7 failed, 11 passed.
+>
+> Failing now: `test_loader_excludes_grade5_and_resolves_images[jpg/stem/int]`, `test_split_independent_of_label_file_row_order`, `test_config_keeps_sustech_out_of_every_default_list`, `test_main_rejects_only_sets_with_other_modes`, `test_figures_ignore_unseen_prediction_files`.
+>
+> `tests/conftest.py` (md5 `9ce28c7d192aa2d5e76372ae297f842b`) is not part of `review1_code.tgz`, so I have not touched it.
+>
+> Server env: Python 3.9.16, pytest 8.4.2, scipy 1.13.1, scikit-learn 1.6.1, numpy 2.0.2, pandas 2.3.3.
+>
+> Proposed one-line fix in `conftest.py::_guard`:
+> ```python
+> tgt = Path(os.fsdecode(target)).resolve()   # was: Path(target).resolve()
+> ```
+> Shall I apply that (it keeps the guard's protection intact — `os.fsdecode` passes str through unchanged and decodes bytes), or do you want to send a new `conftest.py`?
