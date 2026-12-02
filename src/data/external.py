@@ -34,7 +34,8 @@ Unseen sites (src.utils.config.UNSEEN_DATASETS = ('sustech',)), added after the 
     by POSITION (header names vary): file name, eye (0 left / 1 right), ICDR 0-5, AAO, Scottish. Rules fixed
     before any prediction was looked at: grade = ICDR column (paths.sustech.grade_column = 2); ICDR 5 ("DR with
     laser spots or scars") excluded (exclude_grades); no patient ids -> group = image; DEV ~20 % / TEST ~80 %
-    = fold 0 of StratifiedGroupKFold(5, shuffle=True, random_state=42) by grade (the Messidor-2 DEV/TEST rule)
+    = fold 0 of a 5-fold stratified split by grade, shuffle=True, random_state=42 (the Messidor-2 DEV/TEST rule;
+    StratifiedKFold because every group is one image, which keeps the split identical across scikit-learn versions)
     on the image-id-sorted frame, BEFORE duplicate exclusion; then images that duplicate a training-pool image
     (pHash Hamming <= dedup_exclude_max, like DDR / DeepDRiD / IDRiD) are removed from DEV and TEST.
     Ids are 'sustech_<file stem>' (e.g. sustech_0001), so they are never read as numbers.
@@ -401,14 +402,24 @@ def sustech_all(cfg, verbose=False):
 
 
 def _unseen_dev_mask(fr):
-    """True for the DEV rows: fold 0 (test indices) of StratifiedGroupKFold(5, shuffle=True, random_state=42)
-    by grade with the frame's group column (the Messidor-2 rule of src.data.splits.make_messidor_split)."""
+    """True for the DEV rows: fold 0 (test indices) of a 5-fold stratified split by grade, shuffle=True,
+    random_state=42 (the Messidor-2 rule of src.data.splits.make_messidor_split).
+
+    With one group per image (SUSTech-SYSU has no patient ids) StratifiedKFold is used: it is exactly the
+    grouped split with singleton groups, and unlike StratifiedGroupKFold its fold assignment is identical across
+    scikit-learn versions (StratifiedGroupKFold gave a different, less balanced DEV split on scikit-learn 1.6.1
+    than on 1.9). Real multi-image groups still use StratifiedGroupKFold."""
     import warnings
-    from sklearn.model_selection import StratifiedGroupKFold
-    sgkf = StratifiedGroupKFold(n_splits=UNSEEN_SPLIT_FOLDS, shuffle=True, random_state=UNSEEN_SPLIT_SEED)
+    from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
+    singleton = fr['group'].nunique() == len(fr)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)      # tiny classes (e.g. 24 mild images) only warn
-        _, dev_idx = next(iter(sgkf.split(fr, fr['diagnosis'], fr['group'])))
+        if singleton:
+            skf = StratifiedKFold(n_splits=UNSEEN_SPLIT_FOLDS, shuffle=True, random_state=UNSEEN_SPLIT_SEED)
+            _, dev_idx = next(iter(skf.split(fr, fr['diagnosis'])))
+        else:
+            sgkf = StratifiedGroupKFold(n_splits=UNSEEN_SPLIT_FOLDS, shuffle=True, random_state=UNSEEN_SPLIT_SEED)
+            _, dev_idx = next(iter(sgkf.split(fr, fr['diagnosis'], fr['group'])))
     mask = np.zeros(len(fr), dtype=bool)
     mask[dev_idx] = True
     return mask
@@ -702,7 +713,7 @@ def make_unseen_splits(cfg, names):
         pair_counts = {str(k): int(v) for k, v in pd.Series(other).value_counts().sort_index().items()}
         added[name] = {
             'rule': ('grade column {gc} of the label file; grades {eg} excluded; group = image; DEV = fold 0 of '
-                     'StratifiedGroupKFold({k}, shuffle=True, random_state={s}) by grade on the id-sorted frame, '
+                     'StratifiedKFold({k}, shuffle=True, random_state={s}) by grade (one group per image) on the id-sorted frame, '
                      'before duplicate exclusion; training-pool duplicates (Hamming <= {d}) removed from DEV and '
                      'TEST').format(gc=info.get('grade_column', ''), eg=info.get('excluded_grades', ''),
                                     k=UNSEEN_SPLIT_FOLDS, s=UNSEEN_SPLIT_SEED, d=max_dist),

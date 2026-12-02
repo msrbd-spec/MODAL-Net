@@ -16,7 +16,8 @@ set -u
 TESTED="
 755815cc4d5beee69ecdfd8b38922dc2  configs/config.yaml
 6db3a35ee6792243cb0fe4e03d7c1a24  main.py
-72c65208e543676d457599aca305dae8  src/data/external.py
+07142e4be0f232bccf76be8684807520  src/data/external.py
+82eabc03343fb4d92fc1fad4cd8a93b6  tests/conftest.py
 5aa318895c37f749f5b2a0b92ce2f46b  src/evaluation/cutpoints.py
 2beb35633c2552a603040eb1fd06ee0a  src/evaluation/evaluate.py
 b4751c4d01ba74f89544cc400deec288  src/evaluation/figures.py

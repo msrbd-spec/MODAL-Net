@@ -46,7 +46,7 @@ def _protect_artifacts(request, monkeypatch, _isolated_project):
                  if (REPO_ROOT / name).is_dir()]
 
     def _guard(target, action):
-        tgt = Path(target).resolve()
+        tgt = Path(os.fsdecode(target)).resolve()
         for prot in protected:
             if tgt == prot or prot in tgt.parents:
                 raise RuntimeError(

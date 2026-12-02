@@ -18,7 +18,7 @@ Written 2026-11-30 for the owner. Follow it from top to bottom. Tick each box wh
 | File | Run where | What it does |
 |---|---|---|
 | `RUNBOOK.md` | read | this guide |
-| `make_code_bundle.sh` | Mac | packs the 27 changed/new code files into `review1_code.tgz` + `review1_code.md5` |
+| `make_code_bundle.sh` | Mac | packs the 28 changed/new code files into `review1_code.tgz` + `review1_code.md5` |
 | `server_verify_bundle.sh` | server | checks the unpacked files against `review1_code.md5` and that Python 3.9 can compile them |
 | `collect_review1_outputs.sh` | server | collects every result the paper needs into `paper_inputs_review1.zip` |
 
@@ -34,6 +34,8 @@ Written 2026-11-30 for the owner. Follow it from top to bottom. Tick each box wh
 ---
 
 ## S. Preparation
+
+> **Update 2026-12-02:** the bundle now has 28 files. It includes the two server-test fixes: `src/data/external.py` (SUSTech split uses StratifiedKFold, md5 07142e4b…) and `tests/conftest.py` (guard accepts bytes paths, md5 82eabc03…). Both were already applied on the server by hand.
 
 ### S0 — Already done by Claude (no action)
 
@@ -51,9 +53,9 @@ Written 2026-11-30 for the owner. Follow it from top to bottom. Tick each box wh
   ```
 - **Expected last lines:**
   ```
-  bundle:   review1_runs/review1_code.tgz (27 files, ...K)
-  md5 list: review1_runs/review1_code.md5 (27 lines)
-  OK: 27 files packed; all identical to the versions Claude tested.
+  bundle:   review1_runs/review1_code.tgz (28 files, ...K)
+  md5 list: review1_runs/review1_code.md5 (28 lines)
+  OK: 28 files packed; all identical to the versions Claude tested.
   ```
 - `DONE WITH WARNINGS: ... differ from the tested versions` → a Mac file is not the version Claude tested. Stop and send Claude the WARNING lines.
 - `ERROR: file not found` → the Review-1 code is not on the Mac yet. Copy it first.
@@ -130,7 +132,7 @@ Mac → PC: copy the whole `MODAL-Net/review1_runs/` folder to the PC (any way y
   tar xzf review1_runs/review1_code.tgz
   bash review1_runs/server_verify_bundle.sh
   ```
-- **Expected:** `BUNDLE OK: all 27 files match review1_code.md5 and compile with Python 3.9.16 (report: .../review1_runs/bundle_verify.txt)`
+- **Expected:** `BUNDLE OK: all 28 files match review1_code.md5 and compile with Python 3.9.16 (report: .../review1_runs/bundle_verify.txt)`
 - `BUNDLE NOT OK` → do not run anything. Send Claude the lines above it.
 - Rollback, if ever needed: `tar xzf backups/code_before_review1_<stamp>.tgz` (puts the old code back).
 
