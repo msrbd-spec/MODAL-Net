@@ -284,3 +284,302 @@ def test_t16_xai_quant_and_randomisation():
         assert hasattr(pytorch_grad_cam, '__name__')
     except ImportError:
         pass  # Zero extra dependencies requirement verified
+
+
+# ---------------------------------------------------------------------------
+# T17-T20: C9a external boundary-error XAI (xai_select=boundary_errors)
+# ---------------------------------------------------------------------------
+
+from src.xai import grid as xgrid  # noqa: E402
+
+BOUNDARY_CUTS = [0.3, 1.3, 2.3, 3.3]
+
+
+def _two_point(j, e):
+    """Probabilities with mass on grades j and j+1 only: argmax j (frac < 0.5) and E = j + frac."""
+    p = np.zeros(5)
+    frac = e - j
+    p[j] = 1.0 - frac
+    if j < 4:
+        p[j + 1] = frac
+    return p
+
+
+def _write_cuts_csv(path, tag='toy', sites=('ddr', 'messidor'), cuts=BOUNDARY_CUTS):
+    rows = []
+    for ds in sites:
+        for j, v in enumerate(cuts):
+            rows.append({'tag': tag, 'dataset': ds, 'method': 'all_dev_cuts', 'n': -1, 'draw': 0,
+                         'param': f'c{j + 1}', 'value': v})
+            # distractors that must be ignored
+            rows.append({'tag': tag, 'dataset': ds, 'method': 'fewshot_refit', 'n': 100, 'draw': 0,
+                         'param': f'c{j + 1}', 'value': v + 9})
+            rows.append({'tag': 'other', 'dataset': ds, 'method': 'all_dev_cuts', 'n': -1, 'draw': 0,
+                         'param': f'c{j + 1}', 'value': v + 7})
+        rows.append({'tag': tag, 'dataset': ds, 'method': 'all_dev_cuts', 'n': -1, 'draw': 0,
+                     'param': 'note_free', 'value': 1.0})
+    pd.DataFrame(rows).to_csv(path, index=False)
+
+
+def _boundary_predictions(path):
+    """(id, true, argmax grade j, E): expected candidates are documented per grade."""
+    spec = [
+        # grade 0: argmax right -> never a candidate
+        ('a00', 0, 0, 0.10), ('a01', 0, 0, 0.40),
+        # grade 1: argmax 0 but E < c1 = 0.3 -> cut-point grade 0 -> no candidate at all
+        ('b10', 1, 0, 0.20), ('b11', 1, 1, 1.10),
+        # grade 2: three candidates (argmax 1, E in (1.3, 1.5)) -> median E 1.40 -> 'c22'
+        ('c20', 2, 1, 1.35), ('c21', 2, 1, 1.45), ('c22', 2, 1, 1.40),
+        ('c23', 2, 1, 1.20),             # argmax 1, cut-point grade 1: not a candidate
+        ('c24', 2, 2, 2.10),             # argmax right
+        # grade 3: two candidates equidistant from the median 2.40 -> smaller id 'd31'
+        ('d32', 3, 2, 2.32), ('d31', 3, 2, 2.48),
+        ('d33', 3, 1, 1.45),             # under-called by two grades: not a candidate
+        # grade 4: one candidate (argmax 3, E 3.4) -> counted but not drawn
+        ('e40', 4, 3, 3.40), ('e41', 4, 4, 4.00),
+    ]
+    ids = np.array([s[0] for s in spec])
+    y_true = np.array([s[1] for s in spec])
+    P = np.stack([_two_point(s[2], s[3]) for s in spec])
+    assert (P.argmax(1) == np.array([s[2] for s in spec])).all()
+    np.savez(path, ids=ids, y_true=y_true, y_pred=P.argmax(1), y_prob=P, y_prob_raw=P)
+    return ids
+
+
+def test_t17_boundary_cuts_and_selection(tmp_path):
+    """T17: cut-points read from the long recal_fitted.csv; boundary-error selection rule, median-E pick,
+    tie -> smaller id, grade without a candidate skipped, grade 4 only counted, determinism."""
+    csv = str(tmp_path / 'recal_fitted.csv')
+    _write_cuts_csv(csv)
+    cuts = xgrid.load_boundary_cuts(csv, 'toy', 'ddr')
+    np.testing.assert_allclose(cuts, BOUNDARY_CUTS)
+    with pytest.raises(ValueError):
+        xgrid.load_boundary_cuts(csv, 'toy', 'idrid')           # no rows for that site
+    with pytest.raises(FileNotFoundError):
+        xgrid.load_boundary_cuts(str(tmp_path / 'nope.csv'), 'toy', 'ddr')
+    bad = pd.read_csv(csv)
+    bad = pd.concat([bad, bad[(bad['tag'] == 'toy') & (bad['dataset'] == 'ddr') & (bad['method'] == 'all_dev_cuts')
+                              & (bad['param'] == 'c2')]])
+    bad.to_csv(tmp_path / 'dup.csv', index=False)
+    with pytest.raises(ValueError):
+        xgrid.load_boundary_cuts(str(tmp_path / 'dup.csv'), 'toy', 'ddr')   # ambiguous duplicate row
+
+    pred = str(tmp_path / 'predictions_ddr_test.npz')
+    _boundary_predictions(pred)
+    sel, counts = xgrid.select_boundary_images(pred, cuts, split='ddr_test')
+    assert list(sel['class']) == [2, 3, 4]                     # grade 1 has no candidate
+    r2 = sel[sel['class'] == 2].iloc[0]
+    assert r2['id'] == 'c22' and r2['y_argmax'] == 1 and r2['y_recal'] == 2 and r2['n_candidates'] == 3
+    assert abs(r2['E'] - 1.40) < 1e-9 and abs(r2['median_E_candidates'] - 1.40) < 1e-9
+    assert r2['rank_E_in_candidates'] == 2
+    r3 = sel[sel['class'] == 3].iloc[0]
+    assert r3['id'] == 'd31' and r3['n_candidates'] == 2 and r3['y_argmax'] == 2 and r3['y_recal'] == 3
+    assert (sel['y_true'] == sel['class']).all() and (sel['y_argmax'] == sel['class'] - 1).all()
+    assert (sel['y_recal'] == sel['class']).all()
+    assert list(sel[['c1', 'c2', 'c3', 'c4']].iloc[0]) == BOUNDARY_CUTS
+    assert sel['selection_rule'].str.startswith('boundary_errors').all()
+
+    c = counts.set_index('grade')
+    assert list(c['n_candidates']) == [0, 0, 3, 2, 1]
+    assert list(c['n_true']) == [2, 2, 5, 3, 2]
+    assert c.loc[2, 'n_argmax_under_by_one'] == 4 and c.loc[3, 'n_argmax_under_by_one'] == 2
+    assert c.loc[2, 'n_recal_correct'] == 4                    # c20, c21, c22 and c24 (E 2.10)
+    assert list(c['in_figure']) == [False, True, True, True, True]
+    assert sel.iloc[-1]['id'] == 'e40' and sel.iloc[-1]['y_argmax'] == 3 and sel.iloc[-1]['y_recal'] == 4
+
+    sel2, counts2 = xgrid.select_boundary_images(pred, cuts, split='ddr_test')
+    pd.testing.assert_frame_equal(sel, sel2)
+    pd.testing.assert_frame_equal(counts, counts2)
+
+    # an explicit grade list restricts the drawn grades (grade 4 then only counted)
+    sel3, counts3 = xgrid.select_boundary_images(pred, cuts, split='ddr_test', grades=(1, 2, 3))
+    assert list(sel3['class']) == [2, 3] and not counts3.set_index('grade').loc[4, 'in_figure']
+
+    # legacy prediction files without y_true / y_prob (keys y, P) give the same selection
+    with np.load(pred) as f:
+        np.savez(str(tmp_path / 'legacy.npz'), ids=f['ids'], y=f['y_true'], P=f['y_prob'])
+    sel_l, counts_l = xgrid.select_boundary_images(str(tmp_path / 'legacy.npz'), cuts, split='ddr_test')
+    pd.testing.assert_frame_equal(sel.drop(columns='y_pred_file'), sel_l.drop(columns='y_pred_file'))
+    pd.testing.assert_frame_equal(counts, counts_l)
+
+    # split parsing: list or comma string, APTOS / DEV rejected
+    assert xgrid.boundary_splits({'xai_split': 'ddr_test, messidor_test'}) == ['ddr_test', 'messidor_test']
+    assert xgrid.boundary_splits({'xai_split': ['ddr_test', 'external_test']}) == ['ddr_test', 'messidor_test']
+    for bad_split in ('test', 'aptos_test', 'ddr_dev'):
+        with pytest.raises(ValueError):
+            xgrid.boundary_splits({'xai_split': bad_split})
+
+
+def _boundary_rows(n, methods, seed=0):
+    rng = np.random.default_rng(seed)
+    disp = _create_synthetic_fundus(512)
+    mask = cv2.cvtColor(disp, cv2.COLOR_RGB2GRAY) > 10
+    return [{'display_rgb': disp, 'fundus_mask': mask,
+             'cams': {m: rng.random((512, 512)).astype(np.float32) for m in methods},
+             'y_true': g, 'y_argmax': g - 1, 'y_recal': g, 'E': g - 0.4} for g in range(1, n + 1)]
+
+
+def test_t18_boundary_figure_layout(tmp_path):
+    """T18: two-site boundary figure: PNG at 300 dpi + PDF, every text bold (save_fig asserts it), row labels
+    carry the true / argmax / recalibrated grade, size fits 0.64-0.85 of the 6.48 in CAS text width."""
+    from PIL import Image
+    methods = ['gradcampp', 'gradcam', 'layercam', 'eigencam']
+    blocks = [{'label': 'DDR TEST', 'rows': _boundary_rows(3, methods, 0)},
+              {'label': 'Messidor-2 TEST', 'rows': _boundary_rows(2, methods, 1)},
+              {'label': 'empty site', 'rows': []}]
+    texts = []
+    real_save = xgrid.save_fig
+
+    def spy(fig, stem):
+        texts.extend(t.get_text() for t in fig.findobj(lambda a: hasattr(a, 'get_text')) if t.get_text())
+        w, _ = fig.get_size_inches()
+        texts.append(('width', w))
+        real_save(fig, stem)
+
+    xgrid.save_fig = spy
+    try:
+        stem = str(tmp_path / 'fig_boundary')
+        xgrid.plot_xai_boundary_grid(blocks, methods, 0.5, stem)
+    finally:
+        xgrid.save_fig = real_save
+    assert os.path.isfile(stem + '.png') and os.path.isfile(stem + '.pdf')
+    im = Image.open(stem + '.png')
+    assert abs(im.info['dpi'][0] - 300) < 1
+    width_in = im.size[0] / 300.0
+    assert 0.64 * 6.48 * 0.9 <= width_in <= 0.85 * 6.48, width_in
+    assert 'DDR TEST' in texts and 'Messidor-2 TEST' in texts and 'empty site' not in texts
+    for line in ('True: 2', 'Argmax: 1', 'Recal.: 2', 'E = 1.60'):
+        assert line in texts
+    assert xgrid.boundary_row_label(2, 1, 2, 1.6) == 'True: 2\nArgmax: 1\nRecal.: 2\nE = 1.60'
+    for name in ('Original', 'Grad-CAM++', 'Grad-CAM', 'LayerCAM', 'Eigen-CAM'):
+        assert name in texts
+    with pytest.raises(ValueError):
+        xgrid.plot_xai_boundary_grid([{'label': 'x', 'rows': []}], methods, 0.5, str(tmp_path / 'none'))
+
+
+class _TinyTwoConv(nn.Module):
+    """Two conv stages + GAP head (CAM target layers resolve to the two convs)."""
+
+    def __init__(self, cfg=None):
+        super().__init__()
+        self.c1 = nn.Conv2d(3, 4, 3, stride=4, padding=1)
+        self.c2 = nn.Conv2d(4, 6, 3, stride=2, padding=1)
+        self.head = nn.Linear(6, 5)
+
+    def forward(self, x):
+        return self.head(F.relu(self.c2(F.relu(self.c1(x)))).mean(dim=(-2, -1)))
+
+
+def test_t19_boundary_end_to_end_smoke(isolated_cwd, monkeypatch):
+    """T19: run_xai_experiment(xai_select=boundary_errors) with a tiny 2-fold model on synthetic images for
+    two sites: new folders only (default XAI outputs untouched), selection / counts / maps / figures, and
+    the CPU redraw reproduces the figure without any checkpoint."""
+    root = isolated_cwd
+    exp = root / 'results' / 'phase_toy' / 'toy'
+    exp.mkdir(parents=True)
+    img_dir = root / 'imgs'
+    img_dir.mkdir()
+    frames = {}
+    for split in ('ddr_test', 'messidor_test'):
+        ids = _boundary_predictions(str(exp / f'predictions_{split}.npz'))
+        paths = []
+        for i in ids:
+            p = str(img_dir / f'{split}_{i}.png')
+            cv2.imwrite(p, _create_synthetic_fundus(256))
+            paths.append(p)
+        frames[split] = pd.DataFrame({'id_code': ids, 'path': paths, 'diagnosis': 0})
+    cuts_csv = str(root / 'recal_fitted.csv')
+    _write_cuts_csv(cuts_csv)
+    ck = root / 'checkpoints' / 'toy'
+    ck.mkdir(parents=True)
+    for k in range(2):
+        torch.manual_seed(k)
+        torch.save(_TinyTwoConv().state_dict(), str(ck / f'fold{k}.pth'))
+    monkeypatch.setattr(xgrid, 'find_exp', lambda tag: str(exp))
+    monkeypatch.setattr(xgrid, 'ckpt_owner', lambda cfg: 'toy')
+    monkeypatch.setattr(xgrid, 'GradeNet', _TinyTwoConv)
+    import src.data.external as ext
+    monkeypatch.setattr(ext, 'eval_frame', lambda cfg, s: (frames[s], [], 0))
+
+    cfg = {'tag': 'toy', 'preproc': 'legacy', 'img_size': 512, 'n_folds': 2, 'head_type': 'softmax',
+           'xai_methods': ['gradcampp', 'gradcam', 'layercam', 'eigencam'], 'xai_alpha': 0.5,
+           'xai_select': 'boundary_errors', 'xai_split': ['ddr_test', 'messidor_test'], 'xai_cuts_csv': cuts_csv}
+    stem = xgrid.run_xai_experiment(cfg)
+    comb = exp / 'xai' / 'boundary_ddr_test__messidor_test'
+    assert stem == str(comb / 'fig_xai_boundary')
+    for split in ('ddr_test', 'messidor_test'):
+        d = exp / 'xai' / f'boundary_{split}'
+        sel = pd.read_csv(d / 'xai_selection.csv', dtype={'id': str})
+        assert list(sel['id']) == ['c22', 'd31', 'e40'] and (sel['cam_target'] == 'true_grade').all()
+        assert sel['path'].str.endswith('.png').all()
+        assert (d / 'xai_boundary_candidates.csv').is_file() and (d / 'xai_caption_notes.txt').is_file()
+        assert (d / 'fig_xai_boundary.png').is_file() and (d / 'fig_xai_boundary.pdf').is_file()
+        assert (d / 'gradcampp' / 'grade2_c22.png').is_file() and (d / 'eigencam' / 'grade3_d31.png').is_file()
+        with np.load(d / 'xai_boundary_maps.npz') as f:
+            assert f['cams'].shape == (3, 4, 512, 512) and f['display'].shape == (3, 512, 512, 3)
+            assert float(f['cams'].max()) <= 1.0 and float(f['cams'].min()) >= 0.0
+    assert (comb / 'fig_xai_boundary.png').is_file() and (comb / 'fig_xai_boundary.pdf').is_file()
+    assert (root / 'results' / 'figures' / 'xai_boundary_ddr_test__messidor_test.png').is_file()
+    # default XAI outputs are never written by the boundary mode
+    assert not (exp / 'xai' / 'fig_xai_grid.png').exists() and not (exp / 'xai' / 'xai_selection.csv').exists()
+    assert not (root / 'results' / 'figures' / 'xai_grid.png').exists()
+
+    # CPU redraw from the saved maps: no checkpoint needed, same selection
+    for k in range(2):
+        os.remove(str(ck / f'fold{k}.pth'))
+    before = os.path.getmtime(str(comb / 'fig_xai_boundary.png'))
+    stem2 = xgrid.run_xai_experiment(dict(cfg, xai_boundary_redraw=True))
+    assert stem2 == stem and os.path.getmtime(str(comb / 'fig_xai_boundary.png')) >= before
+
+    # module CLI (no config.yaml key needed): redraw through build_cfg
+    assert xgrid._main(['--tag', 'toy', '--splits', 'ddr_test', '--cuts_csv', cuts_csv, '--redraw']) == \
+        str(exp / 'xai' / 'boundary_ddr_test' / 'fig_xai_boundary')
+    assert (root / 'results' / 'figures' / 'xai_boundary_ddr_test.png').is_file()
+
+    with pytest.raises(ValueError):
+        xgrid.run_xai_experiment(dict(cfg, xai_select='nonsense'))
+    with pytest.raises(ValueError):
+        xgrid.run_xai_experiment(dict(cfg, xai_split='test'))
+
+
+def test_t20_boundary_redraw_with_empty_split(isolated_cwd, monkeypatch):
+    """T20: CPU redraw when one split had no boundary-error image (header-only xai_selection.csv, no maps
+    file): that site is skipped, the other is drawn; a selection with rows but no maps file still fails."""
+    root = isolated_cwd
+    exp = root / 'results' / 'phase_toy' / 'toy'
+    methods = ['gradcampp', 'gradcam', 'layercam', 'eigencam']
+    monkeypatch.setattr(xgrid, 'find_exp', lambda tag: str(exp))
+    d_ddr = exp / 'xai' / 'boundary_ddr_test'
+    d_mes = exp / 'xai' / 'boundary_messidor_test'
+    d_ddr.mkdir(parents=True)
+    d_mes.mkdir(parents=True)
+    rows = _boundary_rows(2, methods, 0)
+    pd.DataFrame({'split': 'ddr_test', 'class': [1, 2], 'id': ['x1', 'x2'], 'y_true': [1, 2], 'y_argmax': [0, 1],
+                  'y_recal': [1, 2], 'E': [0.6, 1.6]}).to_csv(d_ddr / 'xai_selection.csv', index=False)
+    np.savez_compressed(str(d_ddr / xgrid.BOUNDARY_MAPS), ids=np.array(['x1', 'x2']), methods=np.array(methods),
+                        display=np.stack([r['display_rgb'] for r in rows]),
+                        mask=np.stack([r['fundus_mask'] for r in rows]),
+                        cams=np.stack([np.stack([r['cams'][m] for m in methods]) for r in rows]).astype(np.float16))
+    # the GPU job writes the empty selection with its header only (no maps file)
+    pd.DataFrame(columns=['split', 'class', 'id', 'y_true', 'y_argmax', 'y_recal', 'E']).to_csv(
+        d_mes / 'xai_selection.csv', index=False)
+
+    cfg = {'tag': 'toy', 'xai_methods': methods, 'xai_alpha': 0.5, 'n_folds': 2, 'xai_select': 'boundary_errors',
+           'xai_split': ['ddr_test', 'messidor_test'], 'xai_boundary_redraw': True}
+    stem = xgrid.run_xai_experiment(cfg)
+    comb = exp / 'xai' / 'boundary_ddr_test__messidor_test'
+    assert stem == str(comb / 'fig_xai_boundary') and (comb / 'fig_xai_boundary.png').is_file()
+    assert (d_ddr / 'fig_xai_boundary.png').is_file() and not (d_mes / 'fig_xai_boundary.png').exists()
+    assert (root / 'results' / 'figures' / 'xai_boundary_ddr_test__messidor_test.pdf').is_file()
+
+    # rows in the selection but no maps file -> loud failure; selection missing -> loud failure
+    os.remove(str(d_ddr / xgrid.BOUNDARY_MAPS))
+    with pytest.raises(FileNotFoundError):
+        xgrid.run_xai_experiment(cfg)
+    os.remove(str(d_mes / 'xai_selection.csv'))
+    with pytest.raises(FileNotFoundError):
+        xgrid.run_xai_experiment(dict(cfg, xai_split=['messidor_test']))
+    # only empty splits -> nothing to draw
+    pd.DataFrame(columns=['id']).to_csv(d_mes / 'xai_selection.csv', index=False)
+    with pytest.raises(RuntimeError):
+        xgrid.run_xai_experiment(dict(cfg, xai_split=['messidor_test']))

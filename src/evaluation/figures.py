@@ -119,9 +119,11 @@ def _pred(exp_dir, set_name):
 
 def _test_sets(exp_dir):
     names = []
+    from src.utils.config import UNSEEN_DATASETS
     for p in sorted(glob.glob(os.path.join(exp_dir, 'predictions_*_test.npz'))):
         n = os.path.basename(p)[len('predictions_'):-len('.npz')]
-        if n != 'external_test':
+        # unseen sites (only_sets prediction files) are not part of the paper figures of the study
+        if n != 'external_test' and n.rsplit('_', 1)[0] not in UNSEEN_DATASETS:
             names.append(n)
     order = ['aptos_test', 'messidor_test', 'ddr_test', 'deepdrid_test', 'idrid_test']
     return sorted(names, key=lambda n: order.index(n) if n in order else 99)

@@ -229,10 +229,20 @@ def phase_select(phase: str, reference: str, design: str = 'parallel', cfg: dict
 
     cfg['select_endpoint'] picks the endpoint that sets `decision`, the winner and WINNER.txt.
     cfg['select_report_only'] = true writes phase_table_<endpoint>.csv only.
+    cfg['select_out_suffix'] (default '') is appended to that file name when select_report_only is true
+    (phase_table_<endpoint><suffix>.csv), so a report-only re-run (e.g. leave-one-site-out) never
+    overwrites the phase's own phase_table_<endpoint>.csv. A non-empty suffix without
+    select_report_only is refused.
     """
     cfg = cfg or {}
     endpoint = cfg.get('select_endpoint', 'amended')
     report_only = bool(cfg.get('select_report_only', False))
+    out_suffix = str(cfg.get('select_out_suffix', '') or '')
+    if out_suffix and not report_only:
+        raise ValueError(f"phase_select {phase}: select_out_suffix={out_suffix!r} needs select_report_only=true "
+                         f"(a suffixed run must not rewrite phase_table.csv, WINNER.txt or summaries)")
+    if out_suffix and (os.sep in out_suffix or '/' in out_suffix):
+        raise ValueError(f"phase_select {phase}: select_out_suffix must be a plain file-name suffix, got {out_suffix!r}")
     dev_sets = list(cfg.get('select_dev_sets') or EXT_DATASETS_ORDER)
     noninf = float(cfg.get('noninf_margin', 0.005))
     tost_margin = float(cfg.get('tost_margin', 0.01))
@@ -395,10 +405,10 @@ def phase_select(phase: str, reference: str, design: str = 'parallel', cfg: dict
                     'dev_sets_used': r.get('dev_sets_used', ''), 'winner': r['experiment'] == winner_tag})
         rows.append(row)
     phase_df = pd.DataFrame(rows)
-    phase_df.to_csv(os.path.join(phase_dir, f'phase_table_{endpoint}.csv'), index=False)
+    phase_df.to_csv(os.path.join(phase_dir, f'phase_table_{endpoint}{out_suffix}.csv'), index=False)
     if report_only:
         print(f"phase_select {phase} ({endpoint}, report only): best arm {winner_tag}; "
-              f"WINNER.txt and summaries untouched -> results/{phase}/phase_table_{endpoint}.csv")
+              f"WINNER.txt and summaries untouched -> results/{phase}/phase_table_{endpoint}{out_suffix}.csv")
         return winner_tag
 
     phase_df.to_csv(os.path.join(phase_dir, 'phase_table.csv'), index=False)

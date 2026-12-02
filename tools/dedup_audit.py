@@ -288,9 +288,13 @@ def run_dedup_external(cfg):
     computes the pairs that involve a new dataset, so the 88k x 88k EyePACS comparison is not repeated.
     Writes results/phase0_protocol/audit/duplicates_external.csv (same columns as duplicates.csv).
     Image ids are the id_code of the frozen splits (IDRiD ids carry the tr_/te_ split prefix).
+    With --set only_sets=[...] (unseen sites) only run_dedup_unseen runs (duplicates_external.csv untouched).
     """
     import pandas as pd
     from src.data.external import DATASET_SPLITS, AUDIT_LABELS, available_datasets, raw_frame
+    from src.utils.config import only_sets
+    if only_sets(cfg):
+        return run_dedup_unseen(cfg, only_sets(cfg))
 
     P = cfg['paths']
     cache_dir = os.path.join('results', 'phase0_protocol', 'audit')
@@ -332,3 +336,108 @@ def run_dedup_external(cfg):
     if len(df):
         print(df.groupby(['dataset_a', 'dataset_b']).size().rename('pairs').to_string())
     print(f'dedup_external: {len(df)} candidate pairs -> {out}')
+
+
+# ---------------------------------------------------------------------------
+# Unseen sites (src.utils.config.UNSEEN_DATASETS, e.g. SUSTech-SYSU): additive audit, nothing rewritten
+# ---------------------------------------------------------------------------
+
+def _read_hash_cache(cache_path, image_items):
+    """Hashes from an existing cache file with the validity rule of _hash_all, or None. Never writes."""
+    if not os.path.isfile(cache_path):
+        return None
+    try:
+        z = np.load(cache_path, allow_pickle=False)
+        cached = list(zip(z['ids'].tolist(), z['hashes'].tolist()))
+        n_items = int(z['n_items']) if 'n_items' in z.files else None
+    except Exception:
+        return None
+    item_ids = {i for _, i in image_items}
+    ok = (n_items == len(image_items)) if n_items is not None else (
+        all(c[0] in item_ids for c in cached) and len(cached) >= 0.99 * len(image_items))
+    return cached if ok else None
+
+
+def _hashes_read_only(image_items, label, cache_dir, fallback_dir):
+    """Hashes of an EXISTING dataset: read from its cache in cache_dir when valid; otherwise computed and cached
+    under fallback_dir, so the caches of the earlier audits are never rewritten."""
+    cached = _read_hash_cache(os.path.join(cache_dir, f'phash_{label}.npz'), image_items)
+    if cached is not None:
+        print(f'pHash {label}: loaded {len(cached)} hashes from cache')
+        return cached
+    return _hash_all(image_items, label, cache_dir=fallback_dir)
+
+
+def run_dedup_unseen(cfg, names):
+    """pHash audit of unseen sites (python main.py --mode dedup_external --set only_sets=[sustech]).
+
+    For each unseen dataset <d> (all its splits): pairs inside <d>, with the other unseen sites requested,
+    with DDR / DeepDRiD / IDRiD (every split) and with APTOS (train, val, test), Messidor-2 and EyePACS, at
+    Hamming <= 4 (as run_dedup_external). Hashes of the existing datasets come from the caches of the earlier
+    audits (read only); <d>'s hashes are cached in results/phase0_protocol/audit/phash_<LABEL>.npz (new file).
+    Writes results/phase0_protocol/audit/duplicates_external_<d>.csv (same columns as duplicates.csv);
+    duplicates.csv, duplicates_external.csv and the existing caches are never written.
+    """
+    import pandas as pd
+    from src.data.external import (DATASET_SPLITS, AUDIT_LABELS, UNSEEN_DATASETS, available_datasets, raw_frame,
+                                   unseen_audit_file)
+    bad = [n for n in names if n not in UNSEEN_DATASETS]
+    if bad:
+        raise ValueError(f'run_dedup_unseen: {bad} are not unseen datasets {UNSEEN_DATASETS}')
+    P = cfg['paths']
+    cache_dir = os.path.join('results', 'phase0_protocol', 'audit')
+    fallback = os.path.join(cache_dir, 'unseen_cache')
+    old = {
+        'APTOS': _hashes_read_only(_collect_images([P['aptos']['train_images'], P['aptos']['val_images'],
+                                                    P['aptos']['test_images']]), 'APTOS', cache_dir, fallback),
+        'Messidor': _hashes_read_only(_collect_images(P['messidor']['images']), 'Messidor', cache_dir, fallback),
+        'EyePACS': _hashes_read_only(_collect_images(P['eyepacs']['images'], extensions=('.jpeg', '.jpg', '.png')),
+                                     'EyePACS', cache_dir, fallback),
+    }
+    for name in available_datasets(cfg):
+        if name == 'messidor':
+            continue
+        items = []
+        for split in DATASET_SPLITS[name]:
+            fr = raw_frame(cfg, name, split)
+            items += list(zip(fr['path'], fr['id_code']))
+        old[AUDIT_LABELS[name]] = _hashes_read_only(items, AUDIT_LABELS[name], cache_dir, fallback)
+    new = {}
+    for name in names:
+        items = []
+        for split in DATASET_SPLITS[name]:
+            fr = raw_frame(cfg, name, split)
+            items += list(zip(fr['path'], fr['id_code']))
+        missing = [p for p, _ in items if not os.path.isfile(p)]
+        if missing:
+            raise FileNotFoundError(f'{name}: {len(missing)} image files missing, first: {missing[0]}')
+        h = _hash_all(items, AUDIT_LABELS[name], cache_dir=cache_dir)
+        if len(h) != len(items):
+            print(f'dedup_external (only_sets): WARNING {AUDIT_LABELS[name]}: {len(items) - len(h)} images unreadable')
+        new[AUDIT_LABELS[name]] = h
+    print('dedup_external (only_sets): ' + ', '.join(f'{k}={len(v)}' for k, v in {**new, **old}.items()))
+
+    def _cmp(a, la, b, lb, same=False):
+        with tqdm(total=len(a), desc=f'dupes {la} vs {lb}') as pbar:
+            return _compare_vectorized(a, la, b, lb, max_dist=4, same_set=same, pbar=pbar)
+
+    os.makedirs(cache_dir, exist_ok=True)
+    labels = list(new)
+    outs = []
+    for i, (name, la) in enumerate(zip(names, labels)):
+        pairs = _cmp(new[la], la, new[la], la, same=True)
+        for lb in labels[i + 1:]:
+            pairs += _cmp(new[la], la, new[lb], lb)
+        for lo_, hashes in old.items():
+            pairs += _cmp(new[la], la, hashes, lo_)
+        df = pd.DataFrame(pairs) if pairs else pd.DataFrame(
+            columns=['dataset_a', 'id_a', 'dataset_b', 'id_b', 'hamming_distance'])
+        out = os.path.join(cache_dir, unseen_audit_file(name))
+        tmp = f'{out}.{os.getpid()}.tmp'
+        df.to_csv(tmp, index=False)
+        os.replace(tmp, out)
+        if len(df):
+            print(df.groupby(['dataset_a', 'dataset_b']).size().rename('pairs').to_string())
+        print(f'dedup_external (only_sets): {len(df)} candidate pairs (Hamming <= 4) -> {out}')
+        outs.append(out)
+    return outs

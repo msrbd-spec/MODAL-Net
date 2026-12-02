@@ -19,6 +19,10 @@ Per experiment folder results/<phase>/<tag>/ this module writes:
     cutpoints.csv            external datasets: cut-points refitted on DEV and the TEST metrics they give
     fewshot.csv              external datasets: few-shot cut-point refit curve on TEST
     per_fold.csv, config.yaml, figures/
+
+--set only_sets=[sustech] (unseen sites, src.utils.config.UNSEEN_DATASETS): run_evaluate_only_sets writes ONLY
+    predictions_<d>_dev.npz / predictions_<d>_test.npz (same keys, same temperature, same inference path) and
+    nothing else; summary.csv, metrics, figures, config.yaml and every other prediction file stay untouched.
 """
 
 import os
@@ -488,9 +492,12 @@ def run_evaluate(cfg):
     Reuses saved predictions that cover the current frozen splits, runs inference with the saved
     fold checkpoints for everything else (e.g. the new DDR / DeepDRiD / IDRiD sets), and rewrites all
     artefacts of results/<phase>/<tag>/ in place. The phase decision columns are kept.
+    With --set only_sets=[...] only run_evaluate_only_sets runs (writes the unseen sites' prediction files only).
     """
-    from src.utils.config import find_exp, ckpt_owner, resolve
+    from src.utils.config import find_exp, ckpt_owner, resolve, only_sets
     from src.utils.logger import get_logger
+    if only_sets(cfg):
+        return run_evaluate_only_sets(cfg, only_sets(cfg))
     tag = cfg['tag']
     logger = get_logger(tag, 'evaluate')
     exp_dir = find_exp(tag)
@@ -550,6 +557,77 @@ def run_evaluate(cfg):
         s['gpu_hours'] = keep_gpu
         s.to_csv(os.path.join(exp_dir, 'summary.csv'), index=False)
     return row
+
+
+def run_evaluate_only_sets(cfg, names):
+    """Predictions of a finished run on the DEV / TEST split of unseen sites only (no other file is written).
+
+    Same fold checkpoints, preprocessing, TTA, ensemble mean and OOF temperature as run_evaluate /
+    write_artifacts; writes results/<phase>/<tag>/predictions_<d>_{dev,test}.npz for d in names. A prediction
+    file that already covers the frozen split is reused and left unchanged (eval_overwrite=true re-runs
+    inference and rewrites only these files). Returns {'exp_dir', 'written', 'reused', 'metrics'}.
+    """
+    from src.utils.config import find_exp, ckpt_owner, UNSEEN_DATASETS
+    from src.utils.logger import get_logger
+    bad = [d for d in names if d not in UNSEEN_DATASETS]
+    if bad:
+        raise ValueError(f'only_sets: {bad} are not unseen datasets {UNSEEN_DATASETS}')
+    tag = cfg['tag']
+    logger = get_logger(tag, 'evaluate')
+    exp_dir = find_exp(tag)
+    snap_path = os.path.join('checkpoints', tag, 'config_snapshot.yaml')
+    snap = (yaml.safe_load(open(snap_path)) or {}) if os.path.isfile(snap_path) else {}
+    if snap.get('members'):
+        raise ValueError(f'{tag} is an ensemble of runs; only_sets supports single runs (evaluate its members)')
+    set_names = [f'{d}_{s}' for d in names for s in ('dev', 'test')]
+    check_eval_inputs(cfg, set_names=set_names)
+    owner = ckpt_owner(tag)
+    n_folds = int(cfg.get('n_folds', 5))
+    thr_path = None
+    for cand in (os.path.join('checkpoints', tag, 'thresholds.json'), os.path.join('checkpoints', owner, 'thresholds.json')):
+        if os.path.isfile(cand):
+            thr_path = cand
+            break
+    if thr_path is None:
+        raise FileNotFoundError(f'{tag}: no thresholds.json in checkpoints/{tag} or checkpoints/{owner}')
+    thresholds = json.load(open(thr_path))
+    fitted_T = float(thresholds.get('temperature', 1.0))
+    use_T = bool(cfg.get('temperature_scaling', True)) and fitted_T is not None and fitted_T > 0
+    logger.info(f'=== evaluate {tag} only_sets={names} (checkpoints of {owner}, T={fitted_T:.4f} applied={use_T}, '
+                f'tta={cfg.get("tta", "none")}); no other file of {exp_dir} is written ===')
+    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    overwrite = bool(cfg.get('eval_overwrite', False))
+    sets, reused, models = {}, [], None
+    for name in set_names:
+        frame = eval_frame(cfg, name)[0]
+        rec = None if overwrite else load_saved_set(exp_dir, name)
+        rec = restrict_to_frame(rec, frame) if rec is not None else None
+        if rec is not None and len(rec['ids']) == len(frame):
+            logger.info(f'  {name}: predictions_{name}.npz already covers the frozen split: reused, left unchanged')
+            reused.append(name)
+        else:
+            if models is None:
+                models = _load_fold_models(cfg, owner, n_folds)
+            logger.info(f'  inference on {name} ({len(frame)} images)')
+            rec = predict_set(models, cfg, name, device)
+        sets[name] = rec
+    scaled = {n: (apply_temperature(r['P_raw'], fitted_T) if use_T else r['P_raw']) for n, r in sets.items()}
+    if cfg.get('recalibrate') == 'devcut':       # as write_artifacts: fitted on the site's DEV, applied to TEST
+        for d in names:
+            a_opt, b_opt = fit_devcut(sets[f'{d}_dev']['y'], scaled[f'{d}_dev'])
+            scaled[f'{d}_test'] = apply_devcut(scaled[f'{d}_test'], a_opt, b_opt)
+    written, mets = [], {}
+    for n, r in sets.items():
+        if n not in reused:
+            path = os.path.join(exp_dir, f'predictions_{n}.npz')
+            _save_npz(path, r['ids'], r['y'], scaled[n], r['P_raw'], r['P_folds'])
+            written.append(path)
+        m = all_metrics(r['y'], scaled[n], thresholds)
+        mets[n] = m
+        logger.info(f"  {DISPLAY_NAMES.get(n, n)}: n={m['n']} QWK={fmt2(m.get('qwk'))} acc={fmt2(m.get('acc'))} "
+                    f"referable AUROC={fmt2(m.get('bin_auroc'))}")
+    logger.info(f'evaluate {tag} only_sets: written {written or "nothing"}')
+    return {'exp_dir': exp_dir, 'written': written, 'reused': reused, 'metrics': mets}
 
 
 def run_evaluate_ensemble(cfg, exp_dir, phase, logger, keep):
@@ -628,8 +706,11 @@ def run_evaluate_all(cfg):
     is reported, never hidden."""
     import argparse
     import json as _json
-    from src.utils.config import build_cfg, validate_cfg
+    from src.utils.config import build_cfg, validate_cfg, only_sets
     from src.evaluation.experiment import run_calibrate_conformal
+    if only_sets(cfg):
+        raise ValueError('evaluate_all does not support only_sets (conformal tags would be rewritten): run '
+                         '--mode evaluate --tag <tag> --set only_sets=[...] for each run instead')
     overrides = _json.loads(cfg.get('set_overrides') or '{}')
     overrides.pop('evaluate_only', None)
     rows = []

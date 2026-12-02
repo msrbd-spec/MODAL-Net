@@ -9,6 +9,12 @@ import yaml
 # Training sources that can be added to APTOS (extra_sources) and evaluation datasets (external_sets).
 EXTRA_SOURCES = ('eyepacs', 'ddr', 'deepdrid')
 EXTERNAL_DATASETS = ('messidor', 'ddr', 'deepdrid', 'idrid')
+# Unseen evaluation sites added after the study (review 1): never in external_sets / select_dev_sets, so they
+# never enter training checks, phase selection, summary.csv, MEAN aggregates or master tables. They are
+# processed only on request with --set only_sets=[...] (modes in ONLY_SETS_MODES), which writes new files only.
+UNSEEN_DATASETS = ('sustech',)
+ONLY_SETS_MODES = ('dedup_external', 'make_external_splits', 'evaluate', 'test', 'external_validation',
+                   'target_adapt', 'extract_features')
 HEAD_TYPES = ('softmax', 'coral', 'coral_src')
 ORDINAL_HEADS = ('coral', 'coral_src')
 
@@ -59,6 +65,15 @@ def train_sources(cfg):
         if s not in src:
             src.append(s)
     return src
+
+
+def only_sets(cfg):
+    """Unseen datasets requested with --set only_sets=... as a list ([] = off, the default).
+    Accepts a list or a comma-separated string ('sustech' or 'a,b')."""
+    v = (cfg or {}).get('only_sets') or []
+    if isinstance(v, str):
+        v = [x.strip() for x in v.strip('[]').split(',') if x.strip()]
+    return [str(x) for x in v]
 
 
 def merge_cfg(base, saved):
@@ -167,9 +182,14 @@ def validate_cfg(c):
         'use either joint_eyepacs (legacy two-source path) or extra_sources, not both'
     ext_sets = c.get('external_sets') or []
     for s_name in ext_sets:
-        assert s_name in EXTERNAL_DATASETS, f"external_sets entries must be in {EXTERNAL_DATASETS}, got {s_name!r}"
+        assert s_name in EXTERNAL_DATASETS, f"external_sets entries must be in {EXTERNAL_DATASETS}, got {s_name!r}" \
+            + (' (unseen sites are processed only with --set only_sets=...)' if s_name in UNSEEN_DATASETS else '')
     for s_name in (c.get('select_dev_sets') or []):
         assert s_name in EXTERNAL_DATASETS, f"select_dev_sets entries must be in {EXTERNAL_DATASETS}, got {s_name!r}"
+    o_sets = only_sets(c)
+    for s_name in o_sets:
+        assert s_name in UNSEEN_DATASETS, f"only_sets entries must be in {UNSEEN_DATASETS}, got {s_name!r}"
+    assert len(set(o_sets)) == len(o_sets), f'only_sets has repeated entries: {o_sets}'
     assert c.get('select_endpoint', 'amended') in ('amended', 'original'), \
         f"select_endpoint must be 'amended' or 'original', got {c.get('select_endpoint')}"
     assert c.get('uda_style_pool', 'none') in ('none', 'messidor_dev'), \

@@ -74,11 +74,12 @@ def _load(exp_dir, ds, split):
     return None
 
 
-def _heldout(exp_dir):
+def _heldout(exp_dir, datasets=None):
+    """Datasets of `datasets` (default DATASETS) that are not training sources of the run."""
     from src.evaluation.tables import _train_sources_of
     summ = pd.read_csv(os.path.join(exp_dir, 'summary.csv')).iloc[0].to_dict()
     src = _train_sources_of(summ, exp_dir)
-    return [d for d in DATASETS if d not in src]
+    return [d for d in (DATASETS if datasets is None else datasets) if d not in src]
 
 
 def _draw_indices(n_dev, n, draws, ds, seed):

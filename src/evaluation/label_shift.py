@@ -6,6 +6,7 @@ distribution (length K, on the simplex). "Source" = the data a calibration map /
 
   fit_bcts / apply_bcts           bias-corrected temperature scaling (Alexandari et al., ICML 2020)
   mlls_em                         maximum-likelihood label-shift EM (Saerens, Latinne & Decaestecker 2002)
+  mlls_loglik                     the label-shift log-likelihood that mlls_em maximises (diagnostics)
   bbse                            black-box shift estimation (Lipton, Wang & Smola, ICML 2018), soft confusion
   prior_correct                   Bayes prior correction P'_k ~ P_k pi_tgt_k / pi_src_k
   fit_quantile_map / quantile_align
@@ -138,24 +139,58 @@ def prior_correct(P, pi_src, pi_tgt):
     return np.where(s > 0, Q / np.where(s > 0, s, 1.0), P)
 
 
-def mlls_em(P_tgt, pi_src, max_iter=1000, tol=1e-8, init=None):
+def mlls_loglik(P_tgt, pi_src, pi):
+    """Mean log-likelihood per target image of a prior pi under the label-shift model, up to a constant
+    that does not depend on pi:
+
+        LL(pi) = (1/N) sum_i log sum_k P_ik pi_k / pi_src_k
+
+    (P_tgt calibrated to pi_src; the same eps flooring of the priors as prior_correct). This is the
+    objective that mlls_em increases monotonically; it is concave in pi.
+    """
+    return _loglik(_as_prob(P_tgt), pi_src, pi)
+
+
+def _loglik(P, pi_src, pi):
+    """mlls_loglik on rows that are already probabilities (no re-normalisation)."""
+    r = np.clip(_as_simplex(pi), EPS, None) / np.clip(_as_simplex(pi_src), EPS, None)
+    return float(np.log(np.clip(P @ r, EPS, None)).mean())
+
+
+def mlls_em(P_tgt, pi_src, max_iter=1000, tol=1e-8, init=None, return_info=False):
     """Saerens et al. (2002) EM for the target prior under label shift.
 
     E-step: posteriors re-weighted by pi_t / pi_src (prior_correct); M-step: pi_t = mean posterior.
     Starts at pi_src (or at `init`, a warm start used by the bootstrap; the log-likelihood is concave in pi,
     so the fixed point is the same up to tol); stops when max |pi_t^(m+1) - pi_t^(m)| < tol. P_tgt must be
     calibrated to pi_src (e.g. BCTS fitted on the source). Returns (pi_tgt_hat, P_tgt_adjusted).
+
+    return_info=True additionally returns a dict (the iterates are identical to return_info=False):
+      iterations  number of EM updates performed
+      final_step  max |pi^(m+1) - pi^(m)| of the last update (NaN when max_iter = 0)
+      loglik_path mlls_loglik at the start and after every update (length iterations + 1; non-decreasing
+                  up to rounding, the EM ascent property)
+      converged   True iff the step fell below tol before max_iter updates
     """
     P = _as_prob(P_tgt)
     pi_s = _as_simplex(pi_src)
     pi = pi_s.copy() if init is None else _as_simplex(init)
+    it, step, done = 0, float('nan'), False
+    path = [_loglik(P, pi_s, pi)] if return_info else None
     for _ in range(int(max_iter)):
         Q = prior_correct(P, pi_s, pi)
         new = _as_simplex(Q.mean(0))
-        done = np.abs(new - pi).max() < tol
+        step = float(np.abs(new - pi).max())
+        done = step < tol
         pi = new
+        it += 1
+        if return_info:
+            path.append(_loglik(P, pi_s, pi))
         if done:
             break
+    if return_info:
+        return pi, prior_correct(P, pi_s, pi), {'iterations': int(it), 'final_step': step,
+                                                'loglik_path': np.asarray(path), 'converged': bool(done)}
     return pi, prior_correct(P, pi_s, pi)
 
 

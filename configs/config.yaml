@@ -38,6 +38,14 @@ paths:
     train_csv: 2. Groundtruths/a. IDRiD_Disease Grading_Training Labels.csv
     test_csv: 2. Groundtruths/b. IDRiD_Disease Grading_Testing Labels.csv
     lesion_root: datasets/IDRiD/A. Segmentation
+  sustech:
+    # SUSTech-SYSU (Lin et al., Sci Data 2020), unseen site added in review 1 (src/data/external.py _sustech_raw).
+    # originalImages/0001.jpg ... 1219.jpg + drLabels.csv (file name, eye, ICDR 0-5, AAO, Scottish; by position)
+    root: datasets/SUSTech_SYSU      # searched for drLabels.csv when labels_csv does not exist (extra zip folder)
+    images: datasets/SUSTech_SYSU/originalImages
+    labels_csv: datasets/SUSTech_SYSU/originalImages/drLabels.csv
+    grade_column: 2            # 0-based column of drLabels.csv holding the grade used (2 = ICDR scale)
+    exclude_grades: [5]        # ICDR 5 = "DR with laser spots or scars" (treated eyes): excluded, fixed a priori
 
 backbone: maxvit_large_tf_512.in1k
 pretrained: true
@@ -142,12 +150,18 @@ target_adapt_method: bn      # bn = recompute BatchNorm running statistics on ta
                              # tent = bn, then TENT entropy minimisation of BatchNorm/LayerNorm affine parameters
 tent_lr: 1.0e-4              # tent only: Adam learning rate of the normalisation affine parameters
 tent_epochs: 1               # tent only: passes over the target DEV images (batch = batch_size)
+# Unseen sites (src.utils.config.UNSEEN_DATASETS, e.g. sustech): never part of external_sets / selection / MEAN.
+# --set only_sets=[sustech] restricts dedup_external, make_external_splits, evaluate, target_adapt and
+# extract_features to these sites; they then only ADD files (splits/external/sustech_*, predictions_sustech_*.npz,
+# target_adapt/<m>/predictions_sustech_*.npz, features/sustech_*.npz) and never rewrite existing outputs.
+only_sets: []
 dedup_exclude_max: 2         # Duplicate exclusion threshold fixed at Hamming ≤ 2 on 2026-11-05, after visual review of 154 candidate pairs
 
 # Selection (phase_select)
 select_endpoint: amended     # amended = mean external-DEV QWK primary, APTOS OOF non-inferiority; original = pre-registered OOF rule
 select_report_only: false    # true = write phase_table_<endpoint>.csv only; WINNER.txt and summary decisions untouched
 select_dev_sets: [messidor, ddr, deepdrid, idrid]
+select_out_suffix: ''        # Review 1: suffix of report-only phase tables (tools/loso_selection.py); '' = unchanged
 tost_margin: 0.01            # equivalence margin for in-domain (OOF QWK) differences
 noninf_margin: 0.005         # allowed OOF QWK / referable AUROC drop under the amended endpoint
 
@@ -162,6 +176,8 @@ report_ordinal: p4j_coralsrc_shared   # ordinal (coral_src) run of fig11_source_
 report_recal_tags: p3b_joint,p10d_ce,p10q_ce   # headline tags of the recalibration tables (results/master/recal)
 
 # XAI Grid & Interpretability
+xai_select: correct_topk     # Review 1: correct_topk = original rule; boundary_errors = external under-calls fixed by DEV cut-points
+xai_cuts_csv: results/master/recal/recal_fitted.csv   # cut-points for xai_select=boundary_errors
 xai_seed: 0
 xai_top_k: 10
 xai_methods: [gradcampp, gradcam, layercam, eigencam]

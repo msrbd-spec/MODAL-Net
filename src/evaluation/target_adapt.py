@@ -54,6 +54,11 @@ never modified):
                               final nn.Linear of each fold model (eval mode, no TTA)
   head.npz                    W (n_folds, K, D) float32, b (n_folds, K) float32, T (OOF temperature),
                               use_T, heldout datasets
+--set only_sets=[sustech] (unseen sites, src.utils.config.UNSEEN_DATASETS) restricts both modes to those sites
+and only ADDS files: target_adapt/<method>/predictions_<d>_{dev,test}.npz, summary_<d>.csv, adapt_log_<d>.csv,
+config_<d>.yaml (suffix = the joined site names); features/<d>_{dev,test}.npz and reproduction_check_<d>.csv.
+summary.csv, adapt_log.csv, config.yaml, the other sites' files and features/head.npz are never rewritten
+(head.npz is checked against the fold heads and written only when absent, with the content of the default mode).
 The normal prediction of the run is reproduced exactly by
   y_prob_folds[k] = softmax(feats[k] @ W[k].T + b[k]),   y_prob = apply_temperature(mean_k y_prob_folds[k], T)
 (evaluate.py applies the temperature to the fold-averaged probabilities); this is verified in code against
@@ -328,6 +333,21 @@ def _set_metrics(y, P):
     return out
 
 
+def _sites_and_suffix(cfg, ctx):
+    """(sites, file-name suffix): the run's held-out sites and '' by default; with --set only_sets=[...] the
+    unseen sites requested and '_<d1>_<d2>' (so summary/log/config files of the default run are not rewritten)."""
+    from src.utils.config import only_sets, UNSEEN_DATASETS
+    only = only_sets(cfg)
+    if not only:
+        return list(ctx['heldout']), ''
+    bad = [d for d in only if d not in UNSEEN_DATASETS]
+    if bad:
+        raise ValueError(f'only_sets: {bad} are not unseen datasets {UNSEEN_DATASETS}')
+    from src.data.external import check_eval_inputs
+    check_eval_inputs(cfg, set_names=[f'{d}_{s}' for d in only for s in ('dev', 'test')])
+    return only, '_' + '_'.join(only)
+
+
 # ---------------------------------------------------------------------------
 # --mode target_adapt
 # ---------------------------------------------------------------------------
@@ -345,23 +365,24 @@ def run_target_adapt(cfg):
     logger = get_logger(tag, 'target_adapt')
     head_type = cfg.get('head_type', 'softmax')
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    sites, suffix = _sites_and_suffix(cfg, ctx)
     out_dir = os.path.join(exp_dir, 'target_adapt', method)
     os.makedirs(out_dir, exist_ok=True)
     lr, epochs, seed = float(cfg.get('tent_lr', 1e-4)), int(cfg.get('tent_epochs', 1)), int(cfg.get('seed', 0))
     logger.info(f'=== target_adapt {tag} method={method} (checkpoints of {ctx["owner"]}, {ctx["n_folds"]} folds, '
                 f'head={head_type}, T={ctx["T"]:.4f} applied={ctx["use_T"]}, tta={cfg.get("tta", "none")}, '
-                f'held-out sites={ctx["heldout"]}, device={device}) ===')
+                f'held-out sites={sites}, device={device}) ===')
     if method == 'tent':
         logger.info(f'  TENT: Adam lr={lr:g}, epochs={epochs}, batch={cfg.get("batch_size")}, '
                     f'grad_checkpointing={bool(cfg.get("grad_checkpointing"))}')
     if cfg.get('recalibrate', 'none') != 'none':
         logger.info(f'  note: recalibrate={cfg.get("recalibrate")} of the run is NOT applied to adapted predictions')
-    if not ctx['heldout']:
+    if not sites:
         logger.info('  the run has no held-out external dataset: nothing to adapt')
 
     plain_tta = _plain_tta(cfg)
     sum_rows, log_rows = [], []
-    for d in ctx['heldout']:
+    for d in sites:
         dv, ts = f'{d}_dev', f'{d}_test'
         eval_loaders = {dv: _loader(cfg, dv), ts: _loader(cfg, ts)}
         stats_loader = stats_loader_for(cfg, dv)
@@ -435,9 +456,9 @@ def run_target_adapt(cfg):
             sum_rows.append(r)
             logger.info(f'  {s}: QWK={met["qwk"]:.4f} acc={met["acc"]:.2f} bin_auroc={met["bin_auroc"]:.4f}'
                         + (f' (unadapted QWK={r["orig_qwk"]:.4f})' if 'orig_qwk' in r else ''))
-    pd.DataFrame(sum_rows).to_csv(os.path.join(out_dir, 'summary.csv'), index=False)
-    pd.DataFrame(log_rows).to_csv(os.path.join(out_dir, 'adapt_log.csv'), index=False)
-    with open(os.path.join(out_dir, 'config.yaml'), 'w') as f:
+    pd.DataFrame(sum_rows).to_csv(os.path.join(out_dir, f'summary{suffix}.csv'), index=False)
+    pd.DataFrame(log_rows).to_csv(os.path.join(out_dir, f'adapt_log{suffix}.csv'), index=False)
+    with open(os.path.join(out_dir, f'config{suffix}.yaml'), 'w') as f:
         yaml.safe_dump(cfg, f)
     logger.info(f'target_adapt {tag} {method}: written {out_dir}')
     return out_dir
@@ -501,7 +522,8 @@ def run_extract_features(cfg, atol=1e-3):
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     out_dir = os.path.join(exp_dir, 'features')
     os.makedirs(out_dir, exist_ok=True)
-    sets = [f'{d}_{s}' for d in ctx['heldout'] for s in ('dev', 'test')]
+    sites, suffix = _sites_and_suffix(cfg, ctx)
+    sets = [f'{d}_{s}' for d in sites for s in ('dev', 'test')]
     logger.info(f'=== extract_features {tag} (checkpoints of {ctx["owner"]}, {ctx["n_folds"]} folds, sets={sets}) ===')
     feats = {s: [] for s in sets}
     logits = {s: [] for s in sets}
@@ -522,8 +544,18 @@ def run_extract_features(cfg, atol=1e-3):
         del model, lin
         _cleanup()
     W, b = np.stack(Ws).astype(np.float32), np.stack(bs).astype(np.float32)
-    np.savez(os.path.join(out_dir, 'head.npz'), W=W, b=b, T=np.float64(ctx['T']), use_T=bool(ctx['use_T']),
-             heldout=np.array(ctx['heldout']), tag=tag, head_type=head_type, n_folds=ctx['n_folds'])
+    head_path = os.path.join(out_dir, 'head.npz')
+    if suffix and os.path.isfile(head_path):
+        # only_sets: the existing head.npz (written for the run's held-out sites) is kept; it must be the same head
+        with np.load(head_path, allow_pickle=False) as f_h:
+            same = np.array_equal(f_h['W'], W) and np.array_equal(f_h['b'], b) and \
+                abs(float(f_h['T']) - float(ctx['T'])) < 1e-12
+        if not same:
+            raise RuntimeError(f'{head_path} holds another head than the fold checkpoints of {ctx["owner"]}: stop')
+        logger.info(f'  {head_path}: same W, b, T as the fold models, kept unchanged')
+    else:
+        np.savez(head_path, W=W, b=b, T=np.float64(ctx['T']), use_T=bool(ctx['use_T']),
+                 heldout=np.array(ctx['heldout']), tag=tag, head_type=head_type, n_folds=ctx['n_folds'])
     checks = []
     plain_tta = _plain_tta(cfg)
     for s in sets:
@@ -561,6 +593,6 @@ def run_extract_features(cfg, atol=1e-3):
         checks.append(rec)
         logger.info(f'  {s}: {len(ids)} images, feats {F16.shape} float16; max |dP| model={d_lin:.1e} '
                     f'float16={d16:.1e} saved={rec["max_abs_diff_saved_y_prob"]:.1e}')
-    pd.DataFrame(checks).to_csv(os.path.join(out_dir, 'reproduction_check.csv'), index=False)
+    pd.DataFrame(checks).to_csv(os.path.join(out_dir, f'reproduction_check{suffix}.csv'), index=False)
     logger.info(f'extract_features {tag}: written {out_dir}')
     return out_dir

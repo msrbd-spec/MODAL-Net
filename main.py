@@ -91,6 +91,12 @@ def main():
     cfg = build_cfg(args)
     seed_everything(cfg['seed'])
 
+    # --set only_sets=[...] (unseen sites) is honoured only by modes that then write new files only
+    from src.utils.config import only_sets, ONLY_SETS_MODES
+    if only_sets(cfg) and args.mode not in ONLY_SETS_MODES:
+        raise ValueError(f'--set only_sets={only_sets(cfg)} is supported only with --mode {"|".join(ONLY_SETS_MODES)}, '
+                         f'not with {args.mode}')
+
     tag = cfg.get('tag') or 'default'
     logger = get_logger(tag, args.mode)
     logger.info(f'Mode: {args.mode}  Tag: {tag}  Phase: {cfg.get("phase")}')

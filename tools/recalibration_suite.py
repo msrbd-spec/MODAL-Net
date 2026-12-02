@@ -111,8 +111,73 @@ Outputs (--out_dir, default results/master/recal):
   recal_notes.csv              everything that could not be computed (written NaN) and why
   results/figures/fig_recal_levels, fig_recal_misspec, fig_recal_operating_points (.png/.pdf)
 
+Review-1 options (all OFF by default; without them every output above is unchanged):
+  --per_grade           recall_0..recall_4 and cm_i_j (TEST confusion counts, true i predicted j) in EVERY
+                        recal_draws row, right after the 14 fixed columns; recal_summary.csv keeps them as
+                        means over draws (deterministic rows: the full_metrics values, identical)
+  --head_preds DIR      TEST predictions of tools/fewshot_head.py --save_preds (head_preds_<tag>_<ds>_n<n>.npz;
+                        default <out_dir>/head_preds when that folder exists). They are attached to the merged
+                        fewshot_head_draws.csv rows: few-label head rows (fewshot_head_ft) get JOINT draws x
+                        TEST-resample intervals in recal_compare.csv like every other draw-based method, and the
+                        all-DEV head row (all_dev_head_ft, n = -1) becomes a deterministic method (TEST bootstrap,
+                        full metrics) that can be a reference. Files whose ids or QWK do not match: note, skipped
+  --extra_refs          may now also name all_dev_cuts and all_dev_head_ft (the latter needs --head_preds); a
+                        draw-based method is compared with a deterministic reference of any n (e.g. n = -1)
+  --noninf_margin D     non-inferiority (margin fixed before any run: D = 0.02 QWK for review 1): recal_compare.csv
+                        gets columns noninf_margin (= D on qwk rows) and noninf_pass = (diff_lo > -D), where diff_lo
+                        is the lower bound of the primary 95 % interval of method - reference (joint draws x TEST
+                        resamples for draw-based methods, paired TEST bootstrap for deterministic ones); empty when
+                        that interval is draws-only or missing, and on non-qwk rows
+  --constrained         clinically constrained cut-points (cutpoints.fit_cutpoints_constrained; a candidate that
+                        violates a constraint on the FITTING labels is rejected; infeasible -> default cut-points
+                        0.5..3.5, recorded as feasible = 0 in recal_fitted.csv plus a note):
+                          all_dev_cuts_g14     (info all_dev_labels) recall of grades 1 and 4 >= the argmax recall
+                                               of those grades on the same DEV labels
+                          all_dev_cuts_sens80  (info all_dev_labels) referable sensitivity >= 0.80 on DEV
+                          fewshot_g14, fewshot_sens80  (info n_labels) the same rules on the n drawn DEV images
+                                               (same draws as fewshot_plain)
+  --ref_prevalences P1,P2,...
+                        recal_summary.csv columns referrals_per_1000_p<P> = 1000 (Se P + (1 - Sp)(1 - P)) and
+                        missed_per_1000_p<P> = 1000 (1 - Se) P per row from that row's referable Se / Sp
+                        (bin_sens_mean / bin_spec_mean: draw-based methods use the mean Se / Sp over draws);
+                        aggregate rows (MEAN, ...) = unweighted mean of the per-site values
+  --extra_aggregate NAME=site1,site2,...   (repeatable)
+                        one more pseudo-dataset NAME in recal_summary.csv and recal_compare.csv, built exactly
+                        like MEAN (paired; joint intervals for draw-based methods) over the listed sites; written
+                        for a tag only when every listed site was analysed for it
+  --joint_summary       recal_summary.csv columns qwk_lo_joint / qwk_hi_joint for draw-based methods with stored
+                        TEST predictions (few-label rules, head fine-tuning with --head_preds, random prior
+                        perturbations): 95 % percentile interval over b of the QWK of draw (b mod D) on TEST resample
+                        b (the resamples of recal_compare.csv); aggregates (MEAN, MEAN_COMMON, --extra_aggregate):
+                        mean over sites per b. (--constrained methods always carry feasible_share in the summary:
+                        share of their fits, draws or the single all-DEV fit, that were feasible)
+  --bn_prior            prior estimation AFTER BatchNorm adaptation (info unlabelled_target): BCTS fitted on the
+                        source OOF (as above); the prior is estimated on the BN-adapted unlabelled DEV predictions
+                        results/<phase>/<tag>/target_adapt/bn/predictions_<ds>_dev.npz and applied to the BN-adapted
+                        TEST predictions (..._test.npz):
+                          bn_mlls_bcts_quantile  MLLS on BCTS-calibrated BN DEV -> quantile cut-points on BN DEV E,
+                                                 applied to BN TEST E
+                          bn_mlls_bcts_bayes     the same prior, Bayes correction of BCTS-calibrated BN TEST, argmax
+                          bn_bbse_quantile       BBSE prior (OOF soft confusion) on BN DEV -> quantile cut-points
+                        skipped with a note when a BN file is missing (estimates also in prevalence_estimates.csv)
+  --datasets d1,d2,...  held-out datasets to analyse (default messidor,ddr,deepdrid,idrid; a run's training
+                        sources are always excluded). A new site (e.g. sustech: predictions_sustech_{dev,test}.npz,
+                        splits/external/sustech_{dev,test}.csv) is analysed per site like the others, but MEAN,
+                        MEAN_COMMON, the MEAN rows of binary_operating_points / ordinal_discrimination and the
+                        leave-one-site-out pools (other_sites prior, fewshot_shrink lambda) use only the
+                        --mean_sites (default: the four original sites), so the original sites' rows and MEAN are
+                        identical to a run without the new site
+  --mean_sites d1,...   sites of MEAN / MEAN_COMMON and of the leave-one-site-out pools (default the four
+                        original sites)
+
 Usage:
   python tools/recalibration_suite.py --tags p3b_joint,p10d_ce,p10q_ce,p4j_coralsrc_shared [--B_pi 200]
+  review 1 (server, CPU; after tools/fewshot_head.py --all_dev --per_grade --save_preds <out_dir>/head_preds
+  --out <out_dir>/fewshot_head_draws.csv):
+  env/bin/python tools/recalibration_suite.py --tags p3b_joint,p10d_ce,p10q_ce,p4j_coralsrc_shared
+      --extra_refs oracle_bayes,all_dev_cuts,all_dev_head_ft --noninf_margin 0.02 --ref_prevalences 0.0617,0.2227
+      --extra_aggregate MEAN_NO_IDRID=messidor,ddr,deepdrid --constrained --bn_prior --per_grade --joint_summary
+      --out_dir results/master/recal_r1 --fig_dir results/master/recal_r1/figures
 """
 
 import argparse
@@ -128,7 +193,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.evaluation import clinical as cl  # noqa: E402
 from src.evaluation import label_shift as ls  # noqa: E402
 from src.evaluation.cutpoints import (DEFAULT_CUTS, apply_cutpoints, expected_grade, fit_cutpoints,  # noqa: E402
-                                      grade_metrics, prevalence_cutpoints)
+                                      fit_cutpoints_constrained, grade_metrics, prevalence_cutpoints)
 from src.utils.config import find_exp  # noqa: E402
 from tools.adaptation_curve import (DATASETS, _draw_indices, _heldout, _inner_table, _load,  # noqa: E402
                                     _pick_lambda)
@@ -148,6 +213,9 @@ TTA_METHODS = (('bn_adapt', 'bn'), ('tent', 'tent'))
 PRIOR_BOOT = ('mlls_bcts', 'bbse')          # estimators with a bootstrap of the unlabelled DEV images
 AGGREGATES = ('MEAN', 'MEAN_COMMON')        # pseudo-datasets of the summary / compare tables
 LEAKAGE_PAIRS = os.path.join('results', 'master', 'leakage_pairs.csv')
+PER_GRADE_COLS = [f'recall_{c}' for c in range(K)] + [f'cm_{i}_{j}' for i in range(K) for j in range(K)]
+SENS80 = 0.80                               # --constrained: minimum referable sensitivity on the fitting labels
+HEAD_METHOD, HEAD_ALL_DEV = 'fewshot_head_ft', 'all_dev_head_ft'     # tools/fewshot_head.py method names
 ORD_NOTE = 'ranking metrics of E and P(grade>=2): independent of every cut-point / recalibration method'
 
 
@@ -254,6 +322,14 @@ class Scorer:
     def grade(self, pred):
         return grade_metrics(self._y, pred, K)
 
+    def per_grade(self, pred, mets=None):
+        """recall_0..recall_4 (grade_metrics rec_c*) and cm_i_j (TEST confusion counts) of a prediction."""
+        mets = self.grade(pred) if mets is None else mets
+        cm = np.bincount(self._y * K + np.asarray(pred, dtype=int), minlength=K * K).reshape(K, K)
+        out = {f'recall_{c}': float(mets[f'rec_c{c}']) for c in range(K)}
+        out.update({f'cm_{i}_{j}': int(cm[i, j]) for i in range(K) for j in range(K)})
+        return out
+
     def full(self, pred, score=None, pref=None):
         return cl.full_metrics(self._y, pred, score, pref, K)
 
@@ -352,6 +428,19 @@ class TagResult:
         self.dpred = {}          # (ds, method, n) -> {draw: TEST prediction} of a draw-based method
         self.scorers = {}        # ds -> Scorer (metrics only; never used by a fit)
         self.seconds = {}        # stage -> wall-clock seconds
+        self.mean_sites = None   # sites of MEAN / MEAN_COMMON / leave-one-site-out pools (None = heldout)
+        self.test_ids = {}       # ds -> TEST ids (sorted; the order of every stored prediction)
+
+
+def _mean_sites(R):
+    """Sites averaged by MEAN (default: every held-out dataset of the run, the original behaviour)."""
+    ms = getattr(R, 'mean_sites', None)
+    return list(R.heldout) if ms is None else list(ms)
+
+
+def _opt(a, name, default=None):
+    """Optional review-1 argument (absent in older argparse namespaces -> default = off)."""
+    return getattr(a, name, default)
 
 
 def analyse_tag(tag, a, ns, notes):
@@ -362,7 +451,13 @@ def analyse_tag(tag, a, ns, notes):
         notes.add(tag, '-', '-', str(e), echo=True)
         return None
     R.exp_dir = exp_dir
-    R.heldout = _heldout(exp_dir)
+    req = _opt(a, 'datasets')
+    R.heldout = _heldout(exp_dir) if not req else _heldout(
+        exp_dir, [d for d in DATASETS if d in req] + [d for d in req if d not in DATASETS])
+    mean_req = _opt(a, 'mean_sites')
+    if req or mean_req:
+        R.mean_sites = [d for d in R.heldout if d in (mean_req or DATASETS)]
+    per_grade = bool(_opt(a, 'per_grade', False))
     sites, scorers, raw_pairs = {}, {}, []
     for ds in R.heldout:
         dev, test = _load(exp_dir, ds, 'dev'), _load(exp_dir, ds, 'test')
@@ -379,8 +474,10 @@ def analyse_tag(tag, a, ns, notes):
         R.units[ds] = unit
     R.sites = list(sites)
     R.scorers = scorers
+    R.test_ids = {ds: S.ids_test for ds, S in sites.items()}
     if not sites:
         return R
+    pool = set(_mean_sites(R))              # leave-one-site-out pool (default: every held-out site)
     src = load_source(exp_dir, tag, raw_pairs, notes)
     R.source = src
     fit = R.fitted
@@ -402,19 +499,23 @@ def analyse_tag(tag, a, ns, notes):
         R.c_src = c_src
     else:
         c_src, bcts = None, None
-    Q = _inner_table({d: {'P_dev': s.P_dev, 'y_dev': s.y_dev} for d, s in sites.items()}, ns, max(5, a.draws // 2),
-                     a.seed) if len(sites) > 1 else {}
-    tta_missing = []
+    pool_sites = {d: s for d, s in sites.items() if d in pool}
+    Q = _inner_table({d: {'P_dev': s.P_dev, 'y_dev': s.y_dev} for d, s in pool_sites.items()}, ns,
+                     max(5, a.draws // 2), a.seed) if len(pool_sites) > 1 else {}
+    tta_missing, bn_missing = [], []
     for ds, S in sites.items():
         sc = scorers[ds]
-        others = [o for o in sites if o != ds]
+        others = [o for o in sites if o != ds and o in pool]
 
-        def row(method, info, mets, n=0, draw=0, **extra):
+        def row(method, info, mets, n=0, draw=0, pred=None, **extra):
             assert info in INFO_LEVELS, info
             r = {'tag': tag, 'dataset': ds, 'method': method, 'info': info, 'n': int(n), 'draw': int(draw),
                  'n_test': sc.n}
             for m in DRAW_METRICS:
                 r[m] = float(mets[m]) if mets is not None else float('nan')
+            if per_grade:
+                r.update(sc.per_grade(pred, mets) if mets is not None and pred is not None else
+                         {c: float('nan') for c in PER_GRADE_COLS})
             r.update(extra)
             R.draws.append(r)
 
@@ -424,14 +525,14 @@ def analyse_tag(tag, a, ns, notes):
                 row(method, info, None, n=n, **extra)
                 R.full[(ds, method)] = None
                 return
-            row(method, info, sc.grade(pred), n=n, **extra)
+            row(method, info, sc.grade(pred), n=n, pred=pred, **extra)
             R.full[(ds, method)] = sc.full(pred, score, pref)
             R.boot[(ds, method)] = sc.boot(pred)
             R.pred[(ds, method)] = np.asarray(pred, dtype=np.int8)
 
         def drow(method, info, pred, n, draw, **extra):
             """Draw-based method: one row per draw; the TEST prediction is kept for the joint interval."""
-            row(method, info, sc.grade(pred), n, draw, **extra)
+            row(method, info, sc.grade(pred), n, draw, pred=pred, **extra)
             R.dpred.setdefault((ds, method, int(n)), {})[int(draw)] = np.asarray(pred, dtype=np.int8)
 
         def cuts_rec(method, c, n=0, draw=0, extra=None):
@@ -531,6 +632,10 @@ def analyse_tag(tag, a, ns, notes):
             det(f'{name}_argmax', 'unlabelled_target', P_tta.argmax(1), E_tta, P_tta[:, 2:].sum(1))
             det(f'{name}_default_cuts', 'unlabelled_target', apply_cutpoints(E_tta, DEFAULT_CUTS), E_tta,
                 P_tta[:, 2:].sum(1))
+        if _opt(a, 'bn_prior', False):
+            bn_est = bn_prior_methods(tag, ds, S, src, bcts, exp_dir, det, rec, cuts_rec, notes, bn_missing)
+            for name, pi in bn_est.items():
+                R.prev.append(_prev_row(tag, ds, name, 'unlabelled_target', pi, S.dev_shares, sc.shares()))
 
         # ---- prior-informed (no image labels) -------------------------------------------------------------
         oracle = S.dev_shares
@@ -544,7 +649,7 @@ def analyse_tag(tag, a, ns, notes):
         else:
             det('oracle_bayes', 'prevalence_oracle', None)
         if others:
-            pi_o = other_sites_prior({o: sites[o].dev_shares for o in sites}, ds)
+            pi_o = other_sites_prior({o: sites[o].dev_shares for o in sites if o in others}, ds)
             est['other_sites'] = pi_o
             rec(ds, 'other_sites', {f'pi_{k}': v for k, v in enumerate(pi_o)})
             c = prevalence_cutpoints(S.E_dev, pi_o)
@@ -615,6 +720,14 @@ def analyse_tag(tag, a, ns, notes):
                 rec(ds, 'fewshot_vector', {**{f'a{j}': v for j, v in enumerate(vp['a'])},
                                            **{f'b{j}': v for j, v in enumerate(vp['b'])}}, n, k)
                 drow('fewshot_vector', 'n_labels', ls.vector_scale_apply(S.P_test, vp).argmax(1), n, k)
+                if _opt(a, 'constrained', False):
+                    for m, kw in constraint_rules(yi, Pi.argmax(1)):
+                        c, feas = fit_cutpoints_constrained(Ei, yi, **kw)
+                        cuts_rec(m, c, n, k, {'feasible': float(feas), **_constraint_params(kw)})
+                        if not feas:
+                            notes.add(tag, ds, m, f'n={n} draw {k}: no feasible cut-points on the drawn images: '
+                                      'default cut-points used')
+                        drow(m, 'n_labels', apply_cutpoints(S.E_test, c), n, k)
             R.prev.append(_prev_row(tag, ds, f'fewshot_smoothed_n{n}', 'n_labels', np.mean(pis, 0), oracle,
                                     sc.shares(), per_draw=pis))
 
@@ -628,6 +741,14 @@ def analyse_tag(tag, a, ns, notes):
         det('all_dev_temp', 'all_dev_labels', Pt.argmax(1), expected_grade(Pt), Pt[:, 2:].sum(1), n=-1)
         det('all_dev_temp_cuts', 'all_dev_labels', apply_cutpoints(expected_grade(Pt), DEFAULT_CUTS),
             expected_grade(Pt), Pt[:, 2:].sum(1), n=-1)
+        if _opt(a, 'constrained', False):
+            for m, kw in constraint_rules(S.y_dev, S.P_dev.argmax(1), prefix='all_dev_cuts'):
+                c, feas = fit_cutpoints_constrained(S.E_dev, S.y_dev, **kw)
+                cuts_rec(m, c, -1, extra={'feasible': float(feas), **_constraint_params(kw)})
+                if not feas:
+                    notes.add(tag, ds, m, 'no feasible cut-points on the DEV labels: default cut-points used',
+                              echo=True)
+                det(m, 'all_dev_labels', apply_cutpoints(S.E_test, c), S.E_test, S.pref_test, n=-1)
 
         # ---- prevalence estimates --------------------------------------------------------------------------
         test_sh = sc.shares()
@@ -668,7 +789,74 @@ def analyse_tag(tag, a, ns, notes):
     if tta_missing:
         print(f'recalibration_suite: {tag}: no target-adaptation predictions for {", ".join(tta_missing)} '
               f'(bn_adapt / tent rows skipped)')
+    if bn_missing:
+        print(f'recalibration_suite: {tag}: --bn_prior: no BN-adapted DEV/TEST predictions for '
+              f'{", ".join(bn_missing)} (bn_mlls_bcts_* / bn_bbse_quantile rows skipped)')
     return R
+
+
+def constraint_rules(y, pred_argmax, prefix='fewshot'):
+    """[(method, kwargs of fit_cutpoints_constrained)] of --constrained, computed on the FITTING labels only:
+    <prefix>_g14   recall of grades 1 and 4 >= the argmax recall of those grades on (y, pred_argmax)
+                   (a grade absent from y imposes nothing)
+    <prefix>_sens80  referable sensitivity >= SENS80."""
+    y = np.asarray(y, dtype=int)
+    pa = np.asarray(pred_argmax, dtype=int)
+    mr = {}
+    for g in (1, 4):
+        sel = y == g
+        mr[g] = float((pa[sel] == g).mean()) if sel.any() else float('nan')
+    return [(f'{prefix}_g14', {'min_recall': mr}), (f'{prefix}_sens80', {'min_ref_sens': SENS80})]
+
+
+def _constraint_params(kw):
+    out = {f'min_recall_{g}': v for g, v in (kw.get('min_recall') or {}).items()}
+    if kw.get('min_ref_sens') is not None:
+        out['min_ref_sens'] = kw['min_ref_sens']
+    return out
+
+
+def bn_prior_methods(tag, ds, S, src, bcts, exp_dir, det, rec, cuts_rec, notes, missing):
+    """--bn_prior (C7b): prior estimated on the BN-adapted unlabelled DEV predictions, applied to the
+    BN-adapted TEST predictions; BCTS = the source-OOF fit used everywhere else. Returns {estimator: pi}."""
+    methods = ('bn_mlls_bcts_quantile', 'bn_mlls_bcts_bayes', 'bn_bbse_quantile')
+    paths = {sp: os.path.join(exp_dir, 'target_adapt', 'bn', f'predictions_{ds}_{sp}.npz') for sp in ('dev', 'test')}
+    absent = [sp for sp, pth in paths.items() if not os.path.isfile(pth)]
+    if absent:
+        missing.append(f'bn/{ds}_' + '+'.join(absent))
+        for m in methods:
+            notes.add(tag, ds, m, f'BN-adapted {"/".join(absent).upper()} predictions absent ({paths[absent[0]]}): '
+                      'skipped')
+        return {}
+    if src is None or bcts is None:
+        for m in methods:
+            det(m, 'unlabelled_target', None)
+            notes.add(tag, ds, m, 'no source OOF (needed for pi_src / BCTS): NaN')
+        return {}
+    ids_d, _, Pd, _ = _load_file(paths['dev'])                  # the BN DEV labels are never read
+    ids_t, _, Pt, _ = _load_file(paths['test'])
+    if not np.array_equal(ids_d, S.ids_dev) or not np.array_equal(ids_t, S.ids_test):
+        for m in methods:
+            det(m, 'unlabelled_target', None)
+            notes.add(tag, ds, m, 'BN-adapted DEV/TEST ids differ from the main prediction files: NaN', echo=True)
+        return {}
+    Pd_b, Pt_b = ls.apply_bcts(Pd, bcts), ls.apply_bcts(Pt, bcts)
+    E_d, E_t, pref_t = expected_grade(Pd), expected_grade(Pt), Pt[:, 2:].sum(1)
+    pi_m = ls.mlls_em(Pd_b, src['pi'])[0]
+    pi_b, info_b = ls.bbse(src['P'], src['y'], Pd, return_info=True)
+    if info_b['degenerate']:
+        notes.add(tag, ds, 'bn_bbse_quantile', 'every BBSE weight clipped to 0: pi_src returned')
+    rec(ds, 'bn_mlls_bcts', {f'pi_{k}': v for k, v in enumerate(pi_m)})
+    rec(ds, 'bn_bbse', {f'pi_{k}': v for k, v in enumerate(pi_b)})
+    c = prevalence_cutpoints(E_d, pi_m)
+    cuts_rec('bn_mlls_bcts_quantile', c)
+    det('bn_mlls_bcts_quantile', 'unlabelled_target', apply_cutpoints(E_t, c), E_t, pref_t)
+    Pc = ls.prior_correct(Pt_b, src['pi'], pi_m)
+    det('bn_mlls_bcts_bayes', 'unlabelled_target', Pc.argmax(1), expected_grade(Pc), Pc[:, 2:].sum(1))
+    c = prevalence_cutpoints(E_d, pi_b)
+    cuts_rec('bn_bbse_quantile', c)
+    det('bn_bbse_quantile', 'unlabelled_target', apply_cutpoints(E_t, c), E_t, pref_t)
+    return {'bn_mlls_bcts': pi_m, 'bn_bbse': pi_b}
 
 
 def other_sites_prior(dev_shares, target):
@@ -710,8 +898,11 @@ def _bin_row(tag, ds, method, info, n, target_spec, t, dev, sens, spec, prev, re
 # ---------------------------------------------------------------------------
 
 def _complete(R, g):
-    """True when a method has a row for every held-out dataset of the run (MEAN rows only then)."""
-    return len(R.sites) == len(R.heldout) and set(g['dataset']) == set(R.heldout)
+    """True when a method has a row for every MEAN site of the run (MEAN rows only then; the MEAN sites are
+    the run's held-out datasets unless --datasets / --mean_sites narrow them). Callers average only the rows
+    of _mean_sites(R)."""
+    ms = set(_mean_sites(R))
+    return bool(ms) and ms <= set(R.sites) and ms <= set(g['dataset'])
 
 
 def common_sites(results):
@@ -724,19 +915,73 @@ def common_sites(results):
     return [d for d in DATASETS if d in s] + sorted(d for d in s if d not in DATASETS)
 
 
-def _aggregates(R, common):
-    """[(label, sites)]: 'MEAN' over the run's held-out datasets (only when all were analysed) and
-    'MEAN_COMMON' over the datasets common to every tag (when non-empty)."""
+def _aggregates(R, common, extra=()):
+    """[(label, sites)]: 'MEAN' over the run's held-out datasets (only when all were analysed; --datasets /
+    --mean_sites: over the MEAN sites), 'MEAN_COMMON' over the datasets common to every tag (when non-empty)
+    and every --extra_aggregate (label, sites) whose sites were all analysed for this run."""
     out = []
-    if len(R.sites) == len(R.heldout):
-        out.append(('MEAN', list(R.heldout)))
+    ms = _mean_sites(R)
+    if ms and set(ms) <= set(R.sites):
+        out.append(('MEAN', list(ms)))
     if common and set(common) <= set(R.sites):
         out.append(('MEAN_COMMON', list(common)))
+    for label, sites in extra:
+        if set(sites) <= set(R.sites):
+            out.append((label, list(sites)))
     return out
 
 
-def _mean_row(draws, R, label, sites, method, info, n, g):
-    """Unweighted mean over `sites` of one (tag, method, info, n); g = its per-site summary rows."""
+def _agg_labels(extra=()):
+    return list(AGGREGATES) + [label for label, _ in extra]
+
+
+def per_1000_columns(se, sp, prevalences):
+    """{referrals_per_1000_p<P>, missed_per_1000_p<P>} at referable prevalence P (string as given) from
+    referable sensitivity se and specificity sp (scalars or arrays)."""
+    se, sp = np.asarray(se, dtype=float), np.asarray(sp, dtype=float)
+    out = {}
+    for ps in prevalences:
+        p = float(ps)
+        out[f'referrals_per_1000_p{ps}'] = 1000.0 * (se * p + (1.0 - sp) * (1.0 - p))
+        out[f'missed_per_1000_p{ps}'] = 1000.0 * (1.0 - se) * p
+    return out
+
+
+def joint_boot(R, ds, method, n, keys):
+    """(B,) metric arrays of a draw-based method: TEST resample b (the SAME resamples as every deterministic
+    method) scored with the prediction of draw keys[b mod len(keys)]; None without stored TEST predictions /
+    with --B 0. Cached on R (shared by summarise --joint_summary and compare)."""
+    cache = R.__dict__.setdefault('_joint_cache', {})
+    k = (ds, method, int(n), tuple(keys))
+    if k not in cache:
+        preds = R.dpred.get((ds, method, int(n)), {})
+        sc = R.scorers.get(ds)
+        ok = sc is not None and sc.B > 0 and len(keys) and all(kk in preds for kk in keys)
+        cache[k] = sc.boot_cycled([preds[kk] for kk in keys]) if ok else None
+    return cache[k]
+
+
+def _joint_qwk(draws, R, ds, method, n):
+    """Joint draws x TEST-resample QWK of one (tag, ds, method, n) over the draws it has in `draws` (the keys
+    compare() uses), or None."""
+    if (ds, method, int(n)) not in R.dpred:
+        return None
+    d = draws[(draws['tag'] == R.tag) & (draws['dataset'] == ds) & (draws['method'] == method) & (draws['n'] == n)]
+    jb = joint_boot(R, ds, method, n, sorted(int(x) for x in d['draw']))
+    return None if jb is None else jb['qwk']
+
+
+def _feasible_share(R, ds, method, n):
+    """Share of fits (draws; 1 for all-DEV) of a --constrained method that were feasible (recal_fitted.csv)."""
+    v = [f['value'] for f in R.fitted if f['dataset'] == ds and f['method'] == method and f['n'] == int(n)
+         and f['param'] == 'feasible']
+    return float(np.mean(v)) if v else np.nan
+
+
+def _mean_row(draws, R, label, sites, method, info, n, g, joint=False):
+    """Unweighted mean over `sites` of one (tag, method, info, n); g = its per-site summary rows.
+    joint: qwk_lo_joint / qwk_hi_joint = percentiles over b of the mean over sites of the per-site joint
+    draws x TEST-resample QWK (resample index b shared across sites, as in compare)."""
     tag = R.tag
     d = draws[(draws['tag'] == tag) & (draws['method'] == method) & (draws['n'] == n)
               & draws['dataset'].isin(sites)]
@@ -759,15 +1004,28 @@ def _mean_row(draws, R, label, sites, method, info, n, g):
     elif len(dd) > 1:
         r['qwk_lo'], r['qwk_hi'] = np.percentile(dd['qwk'].values, [2.5, 97.5])
         r['interval'] = 'percentiles over draws'
+    if joint:
+        per = [_joint_qwk(draws, R, ds, method, n) for ds in sites]
+        r['qwk_lo_joint'], r['qwk_hi_joint'] = np.nan, np.nan        # never the mean of per-site bounds
+        if all(q is not None for q in per):
+            mq = np.mean(per, axis=0)
+            if np.isfinite(mq).any():
+                r['qwk_lo_joint'], r['qwk_hi_joint'] = np.nanpercentile(mq, [2.5, 97.5])
     for c in g.columns:
         if c not in r and pd.api.types.is_numeric_dtype(g[c]):
             r[c] = float(g[c].mean())
     return r
 
 
-def summarise(draws, results, common=None):
+def summarise(draws, results, common=None, extra_aggs=(), ref_prevalences=(), per_grade=False, joint=False):
     """Per-site rows, then 'MEAN' rows (per-tag held-out sets), then 'MEAN_COMMON' rows (datasets common to
-    every tag; `common` defaults to common_sites(results))."""
+    every tag; `common` defaults to common_sites(results)), then the extra aggregates (--extra_aggregate).
+    per_grade: recall_k / cm_i_j means over draws on per-site rows (deterministic rows keep the full_metrics
+    values, identical). ref_prevalences: referrals / missed per 1,000 columns (see per_1000_columns), per-site
+    rows from their mean Se / Sp, aggregate rows = mean of the per-site values. joint (--joint_summary):
+    qwk_lo_joint / qwk_hi_joint for draw-based methods with stored TEST predictions (joint draws x TEST
+    resamples, exactly the resamples of recal_compare.csv; aggregates: mean over sites per resample b).
+    Methods *_g14 / *_sens80 (--constrained) get feasible_share = mean over fits of the feasible flag."""
     rows = []
     by_tag = {R.tag: R for R in results}
     common = common_sites(results) if common is None else list(common)
@@ -794,19 +1052,37 @@ def summarise(draws, results, common=None):
         elif len(g) > 1:
             r['qwk_lo'], r['qwk_hi'] = np.nanpercentile(g['qwk'].astype(float), [2.5, 97.5])
             r['interval'] = 'percentiles over draws'
+        if R is not None and r['method'].endswith(('_g14', '_sens80')):
+            r['feasible_share'] = _feasible_share(R, r['dataset'], r['method'], r['n'])
+        if joint and R is not None:
+            q = _joint_qwk(draws, R, r['dataset'], r['method'], r['n'])
+            if q is not None and np.isfinite(q).any():
+                r['qwk_lo_joint'], r['qwk_hi_joint'] = np.nanpercentile(q, [2.5, 97.5])
+        if per_grade:
+            for c in PER_GRADE_COLS:
+                if c in r or c not in g.columns:
+                    continue
+                v = pd.to_numeric(g[c], errors='coerce').astype(float).values
+                r[c] = float(np.nanmean(v)) if np.isfinite(v).any() else np.nan
         rows.append(r)
     summ = pd.DataFrame(rows)
-    agg_rows = {label: [] for label in AGGREGATES}
+    if len(ref_prevalences) and len(summ):
+        for c, v in per_1000_columns(summ['bin_sens_mean'].values, summ['bin_spec_mean'].values,
+                                     ref_prevalences).items():
+            summ[c] = v
+    labels = _agg_labels(extra_aggs)
+    agg_rows = {label: [] for label in labels}
     for (tag, method, info, n), g_all in summ.groupby(['tag', 'method', 'info', 'n'], sort=False):
         R = by_tag.get(tag)
         if R is None:
             continue
-        for label, sites in _aggregates(R, common):
+        for label, sites in _aggregates(R, common, extra_aggs):
             g = g_all[g_all['dataset'].isin(sites)]
             if set(g['dataset']) != set(sites):
                 continue
-            agg_rows[label].append(_mean_row(draws, R, label, sites, method, info, n, g))
-    return pd.concat([summ] + [pd.DataFrame(agg_rows[label]) for label in AGGREGATES], ignore_index=True,
+            agg_rows[label].append(_mean_row(draws, R, label, sites, method, info, n, g,
+                                             joint=joint and any((ds, method, int(n)) in R.dpred for ds in sites)))
+    return pd.concat([summ] + [pd.DataFrame(agg_rows[label]) for label in labels], ignore_index=True,
                      sort=False)
 
 
@@ -857,17 +1133,19 @@ def _cmp_row(ref, tag, ds, method, info, n, metric, point, d, unit, sites=None, 
     return r
 
 
-def compare(draws, results, common=None, refs=REFERENCES):
+def compare(draws, results, common=None, refs=REFERENCES, extra_aggs=(), noninf_margin=None):
     """Paired differences (see the module docstring, recal_compare.csv).
 
     `refs` are the deterministic reference methods; REFERENCES by default, extended with --extra_refs
-    (e.g. oracle_bayes, which gives the paired difference oracle_quantile - oracle_bayes).
+    (e.g. oracle_bayes, which gives the paired difference oracle_quantile - oracle_bayes; all_dev_cuts or
+    all_dev_head_ft, n = -1). extra_aggs: --extra_aggregate pseudo-datasets (like MEAN). noninf_margin: adds
+    noninf_margin / noninf_pass (see add_noninferiority).
     """
     rows = []
     common = common_sites(results) if common is None else list(common)
     for R in results:
         tag = R.tag
-        aggs = _aggregates(R, common)
+        aggs = _aggregates(R, common, extra_aggs)
         dt = draws[draws['tag'] == tag]
         counts = dt.groupby(['dataset', 'method', 'n'])['draw'].count()
         # deterministic methods: paired cluster bootstrap on TEST
@@ -897,17 +1175,10 @@ def compare(draws, results, common=None, refs=REFERENCES):
                                              'mean of independent per-dataset resamples', sites=','.join(sites)))
 
         # draw-based methods: over identical draws (draws only) and jointly over draws x TEST resamples
-        jcache = {}
 
         def joint(ds, method, n, keys):
             """(B,) metric arrays: TEST resample b scored with the prediction of draw keys[b mod len(keys)]."""
-            k = (ds, method, int(n), tuple(keys))
-            if k not in jcache:
-                preds = R.dpred.get((ds, method, int(n)), {})
-                sc = R.scorers.get(ds)
-                ok = sc is not None and sc.B > 0 and len(keys) and all(kk in preds for kk in keys)
-                jcache[k] = sc.boot_cycled([preds[kk] for kk in keys]) if ok else None
-            return jcache[k]
+            return joint_boot(R, ds, method, n, keys)
 
         def why_not(ds, method, n):
             if (ds, method, int(n)) not in R.dpred:
@@ -934,7 +1205,7 @@ def compare(draws, results, common=None, refs=REFERENCES):
                             ja, jb = joint(ds, method, n, keys), joint(ds, ref, n, keys)
                             dj = ja[metric] - jb[metric] if ja is not None and jb is not None else None
                         else:
-                            b = dt[(dt['dataset'] == ds) & (dt['method'] == ref) & (dt['n'] == 0)]
+                            b = dt[(dt['dataset'] == ds) & (dt['method'] == ref) & (dt['n'] == _ref_n(dt, ref))]
                             if b.empty:
                                 continue
                             d = a[metric].astype(float) - float(b[metric].iloc[0])
@@ -969,14 +1240,37 @@ def compare(draws, results, common=None, refs=REFERENCES):
             'diff_hi', 'p_two_sided', 'n_resamples', 'bootstrap_unit', 'interval_source', 'sites',
             'diff_lo_draws', 'diff_hi_draws', 'p_two_sided_draws', 'diff_lo_joint', 'diff_hi_joint',
             'p_two_sided_joint']
-    return pd.DataFrame(rows, columns=cols)
+    out = pd.DataFrame(rows, columns=cols)
+    return out if noninf_margin is None else add_noninferiority(out, noninf_margin)
 
 
-def implied_binary(summary, results):
+def _ref_n(dt, ref):
+    """n of a deterministic reference's rows (0 for argmax / mlls_bcts_bayes / oracle_bayes, the original
+    rule; -1 for all_dev_cuts / all_dev_head_ft)."""
+    v = dt.loc[dt['method'] == ref, 'n']
+    return int(v.iloc[0]) if len(v) else 0
+
+
+def add_noninferiority(cmp, margin):
+    """noninf_margin = margin and noninf_pass = (diff_lo > -margin) on qwk rows whose primary 95 % interval is
+    the paired TEST bootstrap (deterministic) or the joint draws x TEST-resample one (draw-based); empty
+    (NaN / None) on draws-only rows, rows without an interval and non-qwk rows."""
+    cmp = cmp.copy()
+    margin = float(margin)
+    q = cmp['metric'] == 'qwk'
+    ok = q & cmp['interval_source'].isin([SRC_TEST, SRC_JOINT]) & np.isfinite(cmp['diff_lo'].astype(float))
+    cmp['noninf_margin'] = np.where(q, margin, np.nan)
+    passed = pd.Series([None] * len(cmp), index=cmp.index, dtype=object)
+    passed[ok] = (cmp.loc[ok, 'diff_lo'].astype(float) > -margin).values
+    cmp['noninf_pass'] = passed
+    return cmp
+
+
+def implied_binary(summary, results, extra_aggs=()):
     """Referable sens/spec implied by every 5-class method (pred >= 2) on TEST, with PPV/NPV."""
     rows = []
     for R in results:
-        s = summary[(summary['tag'] == R.tag) & ~summary['dataset'].isin(AGGREGATES)]
+        s = summary[(summary['tag'] == R.tag) & ~summary['dataset'].isin(_agg_labels(extra_aggs))]
         for _, r in s.iterrows():
             fm = R.full.get((r['dataset'], r['method'])) or {}
             rows.append(_bin_row(R.tag, r['dataset'], r['method'], r['info'], int(r['n']), np.nan, np.nan, None,
@@ -993,6 +1287,7 @@ def _mean_binary(df, results):
         R = by_tag[tag]
         if not _complete(R, g):
             continue
+        g = g[g['dataset'].isin(_mean_sites(R))]
         r = {'tag': tag, 'dataset': 'MEAN', 'method': method, 'info': info, 'n': n, 'target_spec': spec}
         for c in g.columns:
             if c not in r and pd.api.types.is_numeric_dtype(g[c]):
@@ -1048,7 +1343,7 @@ def indist_control(results, summary, notes):
                          'prior_tv_error_vs_aptos_test': pi_err.get(est_name, np.nan),
                          'aptos_test_qwk_argmax': q_arg, 'aptos_test_qwk_method': qi, 'internal_gain': qi - q_arg,
                          'external_gain': ext, 'net_external_gain': ext - (qi - q_arg),
-                         'external_sites': ','.join(R.heldout), 'note': note})
+                         'external_sites': ','.join(_mean_sites(R)), 'note': note})
     return pd.DataFrame(rows)
 
 
@@ -1126,6 +1421,65 @@ def merge_fewshot_head(draws, out_dir, results, notes):
         keep &= ~bad
     print(f'recalibration_suite: merged {int(keep.sum())} rows of {p}')
     return pd.concat([draws, h[keep]], ignore_index=True, sort=False)
+
+
+def head_pred_path(head_dir, tag, ds, n):
+    return os.path.join(head_dir, f'head_preds_{tag}_{ds}_n{int(n)}.npz')
+
+
+def head_refs_available(head_dir, out_dir):
+    """Methods that --head_preds can turn into deterministic references (checked before anything is written)."""
+    if not head_dir or not os.path.isdir(head_dir) or not os.path.isfile(os.path.join(out_dir, 'fewshot_head_draws.csv')):
+        return set()
+    return {HEAD_ALL_DEV} if any(f.startswith('head_preds_') and f.endswith('_n-1.npz')
+                                 for f in os.listdir(head_dir)) else set()
+
+
+def attach_head_preds(draws_all, results, head_dir, notes):
+    """Load the stored TEST predictions of tools/fewshot_head.py (--save_preds) for the MERGED head rows:
+    few-label rows (n > 0) -> R.dpred (joint draws x TEST-resample intervals in compare); the all-DEV row
+    (n = -1, one draw) -> a deterministic method (R.pred / R.boot / R.full; TEST bootstrap interval, usable as a
+    reference). A file is used only when its ids equal the TEST ids of the prediction files and the QWK of every
+    stored draw equals the merged row's QWK (same TEST labels and predictions); otherwise a note and skipped.
+    Returns the number of (tag, dataset, method, n) attached."""
+    if not head_dir or not os.path.isdir(head_dir):
+        return 0
+    attached = 0
+    hm = draws_all[draws_all['method'].isin([HEAD_METHOD, HEAD_ALL_DEV])]
+    for R in results:
+        for (ds, method, n), g in hm[hm['tag'] == R.tag].groupby(['dataset', 'method', 'n'], sort=False):
+            n = int(n)
+            if ds not in R.scorers:
+                continue
+            p = head_pred_path(head_dir, R.tag, ds, n)
+            if not os.path.isfile(p):
+                notes.add(R.tag, ds, method, f'n={n}: no stored head predictions {p}: draws-only interval')
+                continue
+            with np.load(p, allow_pickle=False) as f:
+                ids, draw, pred = np.asarray(f['ids']).astype(str), np.asarray(f['draw'], int), np.asarray(f['pred'])
+            if not np.array_equal(ids, R.test_ids.get(ds)):
+                notes.add(R.tag, ds, method, f'{p}: TEST ids differ from the prediction files: not attached',
+                          echo=True)
+                continue
+            sc = R.scorers[ds]
+            q_row = dict(zip(g['draw'].astype(int), g['qwk'].astype(float)))
+            preds = {int(d): pred[i].astype(np.int8) for i, d in enumerate(draw)}
+            bad = [d for d, q in q_row.items() if d not in preds or abs(sc.grade(preds[d])['qwk'] - q) > 1e-5]
+            if bad:
+                notes.add(R.tag, ds, method, f'{p}: draws {bad[:5]} missing or QWK differs from '
+                          'fewshot_head_draws.csv: not attached', echo=True)
+                continue
+            if n == -1 and method == HEAD_ALL_DEV and len(q_row) == 1:
+                pr = preds[next(iter(q_row))]
+                R.pred[(ds, method)] = pr
+                R.boot[(ds, method)] = sc.boot(pr)
+                R.full[(ds, method)] = sc.full(pr)
+            else:
+                R.dpred[(ds, method, n)] = {d: preds[d] for d in q_row}
+            attached += 1
+    print(f'recalibration_suite: attached stored head predictions for {attached} (tag, dataset, method, n) '
+          f'from {head_dir}')
+    return attached
 
 
 # ---------------------------------------------------------------------------
@@ -1293,9 +1647,48 @@ def main(argv=None):
                          '(default none: argmax and mlls_bcts_bayes only), e.g. oracle_bayes')
     ap.add_argument('--fig_dir', default=os.path.join('results', 'figures'),
                     help='folder of the fig_recal_* figures (set it to keep earlier figures untouched)')
+    # review 1 (all off by default)
+    ap.add_argument('--per_grade', action='store_true',
+                    help='recall_0..4 and cm_i_j in every recal_draws row (means in recal_summary)')
+    ap.add_argument('--head_preds', default='',
+                    help='folder of tools/fewshot_head.py --save_preds files (default <out_dir>/head_preds if present)')
+    ap.add_argument('--noninf_margin', type=float, default=None,
+                    help='non-inferiority margin on QWK (review 1: 0.02, fixed before any run): noninf_pass = '
+                         'lower 95%% bound of method - reference > -margin')
+    ap.add_argument('--constrained', action='store_true',
+                    help='constrained cut-points all_dev_cuts_g14 / _sens80 and fewshot_g14 / _sens80')
+    ap.add_argument('--ref_prevalences', default='',
+                    help='comma-separated referable prevalences, e.g. 0.0617,0.2227 (referrals / missed per 1,000)')
+    ap.add_argument('--extra_aggregate', action='append', default=[],
+                    help='NAME=site1,site2,... extra pseudo-dataset like MEAN (repeatable)')
+    ap.add_argument('--joint_summary', action='store_true',
+                    help='qwk_lo_joint / qwk_hi_joint (joint draws x TEST resamples) in recal_summary.csv for '
+                         'draw-based methods and their aggregates')
+    ap.add_argument('--bn_prior', action='store_true',
+                    help='prior estimation on BN-adapted DEV predictions (bn_mlls_bcts_*, bn_bbse_quantile)')
+    ap.add_argument('--datasets', default='',
+                    help='held-out datasets (default messidor,ddr,deepdrid,idrid), e.g. adding sustech')
+    ap.add_argument('--mean_sites', default='',
+                    help='sites of MEAN / MEAN_COMMON / leave-one-site-out pools (default the 4 original sites)')
     a = ap.parse_args(argv)
     tags = [t.strip() for t in a.tags.split(',') if t.strip()]
     ns = [int(x) for x in a.ns.split(',') if x.strip()]
+    a.datasets = [d.strip() for d in a.datasets.split(',') if d.strip()] or None
+    a.mean_sites = [d.strip() for d in a.mean_sites.split(',') if d.strip()] or None
+    ref_prev = [x.strip() for x in a.ref_prevalences.split(',') if x.strip()]
+    for x in ref_prev:
+        if not 0.0 < float(x) < 1.0:
+            ap.error(f'--ref_prevalences: {x} is not in (0, 1)')
+    extra_aggs = []
+    for spec in a.extra_aggregate:
+        if '=' not in spec:
+            ap.error(f'--extra_aggregate {spec!r}: expected NAME=site1,site2,...')
+        name, sites_ = spec.split('=', 1)
+        name, sites_ = name.strip(), [d.strip() for d in sites_.split(',') if d.strip()]
+        if not name or not sites_ or name in AGGREGATES or name in sites_ or name in [x for x, _ in extra_aggs]:
+            ap.error(f'--extra_aggregate {spec!r}: bad or duplicate name / empty site list')
+        extra_aggs.append((name, sites_))
+    head_dir = a.head_preds or os.path.join(a.out_dir, 'head_preds')
     notes = Notes()
     results = []
     t_start = time.perf_counter()
@@ -1313,7 +1706,7 @@ def main(argv=None):
         print('recalibration_suite: no held-out dev/test predictions found for any tag')
         sys.exit(1)
     extra = [m.strip() for m in a.extra_refs.split(',') if m.strip()]
-    known = {m for R in results for (_, m) in R.boot}
+    known = {m for R in results for (_, m) in R.boot} | head_refs_available(head_dir, a.out_dir)
     unknown = [m for m in extra if m not in known]
     if unknown:
         print(f'recalibration_suite: --extra_refs {unknown} are not deterministic methods of this run '
@@ -1322,6 +1715,8 @@ def main(argv=None):
     refs = tuple(REFERENCES) + tuple(m for m in extra if m not in REFERENCES)
     os.makedirs(a.out_dir, exist_ok=True)
     common = common_sites(results)
+    if a.datasets or a.mean_sites:          # MEAN_COMMON over the MEAN sites only (never a new site by default)
+        common = [d for d in common if all(d in _mean_sites(R) for R in results)]
     rtags = [R.tag for R in results]
     dropped = [t for t in tags if t not in rtags]
     notes.add(','.join(rtags), 'MEAN_COMMON', '-',
@@ -1330,21 +1725,31 @@ def main(argv=None):
               + '; '.join(f'{R.tag}: {",".join(R.sites)}' for R in results)
               + (f'; tags not analysed (excluded from the intersection): {",".join(dropped)}' if dropped else ''))
     draws = pd.DataFrame([r for R in results for r in R.draws])
-    draws = draws[DRAW_COLS + [c for c in draws.columns if c not in DRAW_COLS]]
+    lead = DRAW_COLS + (PER_GRADE_COLS if a.per_grade else [])
+    draws = draws[lead + [c for c in draws.columns if c not in lead]]
     draws.round(6).to_csv(os.path.join(a.out_dir, 'recal_draws.csv'), index=False)
     draws_all = merge_fewshot_head(draws, a.out_dir, results, notes)
+    if os.path.isdir(head_dir):
+        attach_head_preds(draws_all, results, head_dir, notes)
+    missing_refs = [m for m in refs if m not in REFERENCES and not any((ds, m) in R.boot for R in results
+                                                                        for ds in R.sites)]
+    if missing_refs:
+        notes.add(','.join(rtags), '-', ','.join(missing_refs), '--extra_refs not available after merging the '
+                  'head rows (no stored all-DEV head predictions attached): not used as references', echo=True)
+        refs = tuple(m for m in refs if m not in missing_refs)
     t0 = time.perf_counter()
-    summary = summarise(draws_all, results, common)
+    summary = summarise(draws_all, results, common, extra_aggs=extra_aggs, ref_prevalences=ref_prev,
+                        per_grade=a.per_grade, joint=a.joint_summary)
     summary.round(6).to_csv(os.path.join(a.out_dir, 'recal_summary.csv'), index=False)
     timing.append(('summarise', time.perf_counter() - t0))
     t0 = time.perf_counter()
-    cmp = compare(draws_all, results, common, refs=refs)
+    cmp = compare(draws_all, results, common, refs=refs, extra_aggs=extra_aggs, noninf_margin=a.noninf_margin)
     cmp.round(6).to_csv(os.path.join(a.out_dir, 'recal_compare.csv'), index=False)
     timing.append(('compare (incl. joint draws x TEST bootstrap)', time.perf_counter() - t0))
     t0 = time.perf_counter()
     pd.DataFrame([r for R in results for r in R.prev]).round(6).to_csv(
         os.path.join(a.out_dir, 'prevalence_estimates.csv'), index=False)
-    bdf = pd.DataFrame([r for R in results for r in R.binary] + implied_binary(summary, results))
+    bdf = pd.DataFrame([r for R in results for r in R.binary] + implied_binary(summary, results, extra_aggs))
     bdf = pd.concat([bdf, pd.DataFrame(_mean_binary(bdf, results))], ignore_index=True, sort=False)
     bdf.round(6).to_csv(os.path.join(a.out_dir, 'binary_operating_points.csv'), index=False)
     od = pd.DataFrame([r for R in results for r in R.ordinal])
@@ -1352,6 +1757,7 @@ def main(argv=None):
     for R in results:
         g = od[od['tag'] == R.tag]
         if _complete(R, g):
+            g = g[g['dataset'].isin(_mean_sites(R))]
             od_mean.append({'tag': R.tag, 'dataset': 'MEAN', **g.mean(numeric_only=True).to_dict(), 'note': ORD_NOTE})
     pd.concat([od, pd.DataFrame(od_mean)], ignore_index=True, sort=False).round(6).to_csv(
         os.path.join(a.out_dir, 'ordinal_discrimination.csv'), index=False)
@@ -1373,7 +1779,8 @@ def main(argv=None):
 
     for label, title in (('MEAN', 'MEAN external QWK (held-out TEST; per-tag held-out sets) by method:'),
                          ('MEAN_COMMON', f'MEAN_COMMON external QWK (datasets common to every tag: '
-                                         f'{",".join(common)}) by method:')):
+                                         f'{",".join(common)}) by method:')) + tuple(
+            (lab, f'{lab} external QWK ({",".join(st)}) by method:') for lab, st in extra_aggs):
         show = summary[(summary['dataset'] == label) & ((summary['n'] <= 0) | (summary['n'] == max(ns)))]
         show = show[~show['method'].str.startswith('misspecified_quantile_nodr')]
         if label == 'MEAN_COMMON' and all(set(R.sites) == set(common) for R in results):
