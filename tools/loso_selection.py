@@ -53,6 +53,9 @@ Outputs
 
 Usage
   env/bin/python tools/loso_selection.py --phases phase2b_preprocess,phase3b_joint --out_dir results/master/loso_selection
+  review 2 (stages 6 and 10; same rules, amended endpoint; training-source sites of the reference dropped):
+  env/bin/python tools/loso_selection.py --phases phase4j_label_loss,phase10_ms_ddr,phase10_ms_deepdrid \
+      --out_dir results/master/review2/loso_s6_s10
 """
 
 import argparse
@@ -77,6 +80,12 @@ from src.utils.config import find_exp, resolve
 PHASES = {
     'phase2b_preprocess': ('3', 'p2a_reg'),
     'phase3b_joint': ('5', 'p2b_none'),
+    # review 2: stages 6 and 10 (references as in SERVER_TODO.md E2 / E3). A site that is a training source
+    # of the stage reference (DDR for phase10_ms_ddr, DeepDRiD for phase10_ms_deepdrid) is not a selection
+    # site of that stage: run() drops it from the site list of that phase (never left out, never used).
+    'phase4j_label_loss': ('6', 'p3b_joint'),
+    'phase10_ms_ddr': ('10', 'p10d_ce'),
+    'phase10_ms_deepdrid': ('10', 'p10q_ce'),
 }
 B_DEV = 2000          # same B and seed as phase_select for the DEV deltas
 SEED = 0
@@ -343,12 +352,25 @@ def _long(stage, phase, rule, left_out, arms, winner):
     return rows
 
 
+def phase_sites(ref_tag, sites):
+    """Selection sites of a phase: `sites` without the training sources of its reference run (a site the
+    reference was trained on is in-source for every arm of that phase and never drives its selection)."""
+    ref_dir = find_exp(ref_tag)
+    src = {str(x).strip().lower() for x in
+           _train_sources_of(pd.read_csv(os.path.join(ref_dir, 'summary.csv')).iloc[0].to_dict(), ref_dir)}
+    dropped = [s for s in sites if s in src]
+    if dropped:
+        print(f'note: {",".join(dropped)} = training source(s) of reference {ref_tag}: not a selection site here')
+    return [s for s in sites if s not in src]
+
+
 def run(phases, sites, out_dir, references=None, base_cfg=None):
     references = references or {}
     base_cfg = dict(base_cfg or {})
     sites = list(sites)
     os.makedirs(os.path.join(out_dir, 'phase_tables'), exist_ok=True)
     win_rows, long_rows = [], []
+    all_sites = sites
     for phase in phases:
         stage = PHASES.get(phase, ('', None))[0]
         ref = resolve(references.get(phase) or PHASES.get(phase, ('', None))[1])
@@ -356,6 +378,9 @@ def run(phases, sites, out_dir, references=None, base_cfg=None):
             raise ValueError(f'loso_selection: no reference known for {phase}; give --references {phase}=<tag>')
         if not os.path.isdir(os.path.join('results', phase)):
             raise FileNotFoundError(f'loso_selection: results/{phase} not found (run from the repo root)')
+        sites = phase_sites(ref, all_sites)
+        if len(sites) < 2:
+            raise ValueError(f'loso_selection {phase}: fewer than two selection sites left ({sites})')
         print(f'\n=== stage {stage or "?"}: {phase}, reference {ref}, sites {",".join(sites)} ===')
         before = snapshot(phase, ref)
         rec_winner, rec_path = _recorded_winner(phase)

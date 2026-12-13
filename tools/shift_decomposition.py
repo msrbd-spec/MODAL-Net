@@ -112,8 +112,16 @@ Outputs (--out_dir, default results/master/recal):
   shift_decomposition_notes.csv      everything skipped / adjusted and why
   results/figures/fig_shift_decomposition.{png,pdf}
 
+Review-2 option (off by default; without it every output is unchanged):
+  --target_pred single_fold   site DEV / TEST probabilities from ONE fold model per image (assigned at random
+                              with a fixed seed; raw y_prob_folds put on the same temperature T), the prediction
+                              type of the OOF source. Removes the ensemble / single-model mismatch between A0, A
+                              and B, C (and between the single-fold BCTS fit and the site predictions).
+
 Usage:
   python tools/shift_decomposition.py --tags p3b_joint,p10d_ce,p10q_ce [--R 50] [--seed 0]
+  review 2: env/bin/python tools/shift_decomposition.py --tags p3b_joint,p10d_ce,p10q_ce --target_pred single_fold \
+      --out_dir results/master/review2/shift_single_fold --fig_stem results/master/review2/shift_single_fold/fig_shift_decomposition
 """
 
 import argparse
@@ -439,8 +447,36 @@ def build_scenario(scen, r, seed, ds, site, pool, pi_s, notes, tag):
 # Per-tag analysis
 # ---------------------------------------------------------------------------
 
-def analyse_tag(tag, R, seed, notes):
-    """Draw rows and fitted rows of one run; None when the run cannot be analysed."""
+def _single_fold_probs(exp_dir, ds, split, ids_sorted, T, seed):
+    """Review 2: one fold model per image, like the OOF source. Every image of d's split is assigned one fold
+    model uniformly at random (fixed seed per dataset and split, images sorted by id); its RAW per-fold
+    probabilities (y_prob_folds of the prediction file) are put on the target temperature T (the T of the
+    y_prob files). None when the file has no per-fold probabilities."""
+    path = _pred_path(exp_dir, ds, split)
+    with np.load(path, allow_pickle=True) as f:
+        if 'y_prob_folds' not in f.files:
+            return None
+        folds = np.asarray(f['y_prob_folds'], dtype=float)
+        ids = np.array([str(i) for i in f['ids']])
+    if folds.ndim != 3 or folds.shape[1] != len(ids):
+        return None
+    order = np.argsort(ids, kind='stable')
+    if not np.array_equal(ids[order], ids_sorted):
+        return None
+    folds = folds[:, order]
+    rng = np.random.default_rng([seed, sum(map(ord, ds)), 1 if split == 'dev' else 2, 404])
+    k = rng.integers(0, folds.shape[0], size=folds.shape[1])
+    from src.evaluation.metrics import apply_temperature
+    return apply_temperature(folds[k, np.arange(folds.shape[1])], T)
+
+
+def analyse_tag(tag, R, seed, notes, target_pred='ensemble'):
+    """Draw rows and fitted rows of one run; None when the run cannot be analysed.
+
+    target_pred 'single_fold' (review 2): site DEV / TEST probabilities from one fold model per image
+    (_single_fold_probs) instead of the five-model ensemble, so that scenarios B / C use the same prediction
+    type as the OOF source of A0 / A (and BCTS / T fitted on single-fold OOF outputs are applied to
+    single-fold outputs). Site images and ids, draws and every other step are unchanged."""
     try:
         exp_dir = find_exp(tag)
     except FileNotFoundError as e:
@@ -464,6 +500,21 @@ def analyse_tag(tag, R, seed, notes):
     if src_all is None:
         notes.add(tag, '-', 'source', 'no OOF: run skipped', echo=True)
         return None
+    if target_pred == 'single_fold':
+        for ds in list(sites):
+            ids_d, ids_t = _load(exp_dir, ds, 'dev')[0], _load(exp_dir, ds, 'test')[0]
+            Pd = _single_fold_probs(exp_dir, ds, 'dev', ids_d, src_all['T'], seed)
+            Pt = _single_fold_probs(exp_dir, ds, 'test', ids_t, src_all['T'], seed)
+            if Pd is None or Pt is None:
+                notes.add(tag, ds, '-', 'no per-fold probabilities (y_prob_folds): dataset skipped in single_fold '
+                          'mode', echo=True)
+                del sites[ds]
+                continue
+            sites[ds]['P_dev'], sites[ds]['P_test'] = Pd, Pt
+        notes.add(tag, '-', 'target_pred', f'single_fold: one fold model per site image (random, seed {seed}); '
+                  f'raw per-fold probabilities on T = {src_all["T"]:.4f}')
+        if not sites:
+            return None
     order, _ = _oof_order(exp_dir)
     P_oof, y_oof = (src_all['P'], src_all['y']) if order is None else (src_all['P'][order], src_all['y'][order])
     iS, iT = split_source(y_oof, seed)
@@ -668,13 +719,16 @@ def main(argv=None):
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--out_dir', default=os.path.join('results', 'master', 'recal'))
     ap.add_argument('--fig_stem', default=os.path.join('results', 'figures', 'fig_shift_decomposition'))
+    ap.add_argument('--target_pred', choices=('ensemble', 'single_fold'), default='ensemble',
+                    help='review 2: site predictions as the five-model ensemble (default, unchanged) or from one '
+                         'fold model per image (same prediction type as the OOF source)')
     a = ap.parse_args(argv)
     if a.R < 1:
         ap.error('--R must be >= 1')
     tags = [t.strip() for t in a.tags.split(',') if t.strip()]
     notes = Notes()
     notes.add('-', '-', 'helpers', f'loading / temperature helpers: {HELPERS}')
-    results = [res for res in (analyse_tag(t, a.R, a.seed, notes) for t in tags) if res is not None]
+    results = [res for res in (analyse_tag(t, a.R, a.seed, notes, a.target_pred) for t in tags) if res is not None]
     if not results:
         print('shift_decomposition: no analysable run (held-out dev/test predictions + oof.npz) for any tag')
         sys.exit(1)

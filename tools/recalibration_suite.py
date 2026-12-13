@@ -170,6 +170,13 @@ Review-1 options (all OFF by default; without them every output above is unchang
   --mean_sites d1,...   sites of MEAN / MEAN_COMMON and of the leave-one-site-out pools (default the four
                         original sites)
 
+Review-2 option (off by default; without it every output is unchanged):
+  --group_override ds=path.csv   (repeatable) bootstrap clusters of dataset ds read from path.csv (columns
+                        id_code, group; DEV and TEST ids) instead of the group column of the split file. Used for
+                        Messidor-2 examination clusters (tools/review2_messidor_exams.py). Every point estimate
+                        is unchanged; only the intervals of ds (and of the aggregates that contain ds) change.
+                        A DEV or TEST id missing in the file stops the run.
+
 Usage:
   python tools/recalibration_suite.py --tags p3b_joint,p10d_ce,p10q_ce,p4j_coralsrc_shared [--B_pi 200]
   review 1 (server, CPU; after tools/fewshot_head.py --all_dev --per_grade --save_preds <out_dir>/head_preds
@@ -379,9 +386,40 @@ class Scorer:
         return float((self._y >= 2).mean())
 
 
+# review 2: dataset -> CSV (id_code, group) that replaces the group column of splits/external/<ds>_<split>.csv
+# for the bootstrap (--group_override ds=path; e.g. Messidor-2 examination ids). Empty = unchanged behaviour.
+GROUP_OVERRIDE = {}
+
+
+def set_group_override(specs):
+    """Parse ['ds=path', ...] into GROUP_OVERRIDE (checked: file exists, has id_code and group columns)."""
+    GROUP_OVERRIDE.clear()
+    for spec in specs or []:
+        if '=' not in spec:
+            raise ValueError(f'--group_override {spec!r}: expected dataset=path.csv')
+        ds, path = (x.strip() for x in spec.split('=', 1))
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f'--group_override {spec!r}: {path} not found')
+        cols = pd.read_csv(path, nrows=1).columns
+        if 'id_code' not in cols or 'group' not in cols:
+            raise ValueError(f'--group_override {spec!r}: {path} needs columns id_code and group')
+        GROUP_OVERRIDE[ds] = path
+    return dict(GROUP_OVERRIDE)
+
+
 def _split_groups(ds, ids, split, tag, notes, what='bootstrap'):
     """Bootstrap clusters of a split from the `group` column of splits/external/<ds>_<split>.csv; the image
-    ids themselves (image-level bootstrap) when the file / column / ids are missing."""
+    ids themselves (image-level bootstrap) when the file / column / ids are missing. With --group_override
+    for ds, the override CSV is read instead (unit text starts with 'override')."""
+    if ds in GROUP_OVERRIDE:
+        d = pd.read_csv(GROUP_OVERRIDE[ds], dtype={'id_code': str, 'group': str}, keep_default_na=False)
+        g = dict(zip(d['id_code'].astype(str), d['group'].astype(str)))
+        g.update({_stem(k): v for k, v in list(g.items()) if _stem(k) not in g})
+        out = [g.get(str(i), g.get(_stem(i))) for i in ids]
+        if any(v is None or v == '' for v in out):
+            raise ValueError(f'--group_override {ds}: {split.upper()} ids missing in {GROUP_OVERRIDE[ds]}')
+        out = np.asarray(out)
+        return out, f'override cluster ({len(np.unique(out))} groups / {len(out)} images)'
     p = os.path.join('splits', 'external', f'{ds}_{split}.csv')
     if not os.path.isfile(p):
         return np.asarray(ids), 'image (no split file)'
@@ -1670,7 +1708,17 @@ def main(argv=None):
                     help='held-out datasets (default messidor,ddr,deepdrid,idrid), e.g. adding sustech')
     ap.add_argument('--mean_sites', default='',
                     help='sites of MEAN / MEAN_COMMON / leave-one-site-out pools (default the 4 original sites)')
+    # review 2
+    ap.add_argument('--group_override', action='append', default=[],
+                    help='dataset=path.csv (columns id_code, group): bootstrap clusters of that dataset taken from '
+                         'this file instead of splits/external/<ds>_<split>.csv (repeatable; e.g. Messidor-2 exams)')
     a = ap.parse_args(argv)
+    try:
+        ov = set_group_override(a.group_override)
+    except (ValueError, FileNotFoundError) as e:
+        ap.error(str(e))
+    if ov:
+        print(f'recalibration_suite: bootstrap groups overridden for {", ".join(f"{k} <- {v}" for k, v in ov.items())}')
     tags = [t.strip() for t in a.tags.split(',') if t.strip()]
     ns = [int(x) for x in a.ns.split(',') if x.strip()]
     a.datasets = [d.strip() for d in a.datasets.split(',') if d.strip()] or None
