@@ -1,0 +1,2 @@
+tag,dataset,method,note
+p3b_joint,MEAN_COMMON,-,"MEAN_COMMON = unweighted mean over the held-out datasets analysed for EVERY tag (intersection): messidor,ddr,deepdrid,idrid; per-tag held-out sets: p3b_joint: messidor,ddr,deepdrid,idrid,sustech"
