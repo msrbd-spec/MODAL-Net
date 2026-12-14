@@ -1,10 +1,10 @@
 recalibration_suite: bootstrap groups overridden for messidor <- results/master/review2/messidor_exams/messidor_exam_groups.csv
-recalibration_suite: p3b_joint: 4 held-out sites analysed in 82.7 s (prior bootstrap 31.8 s)
-recalibration_suite: p10d_ce: 3 held-out sites analysed in 47.9 s (prior bootstrap 10.4 s)
-recalibration_suite: p10q_ce: 3 held-out sites analysed in 46.0 s (prior bootstrap 7.8 s)
+recalibration_suite: p3b_joint: 4 held-out sites analysed in 82.5 s (prior bootstrap 31.7 s)
+recalibration_suite: p10d_ce: 3 held-out sites analysed in 47.5 s (prior bootstrap 10.4 s)
+recalibration_suite: p10q_ce: 3 held-out sites analysed in 45.9 s (prior bootstrap 7.7 s)
 recalibration_suite: p4j_coralsrc_shared: no target-adaptation predictions for bn/messidor, tent/messidor, bn/ddr, tent/ddr, bn/deepdrid, tent/deepdrid, bn/idrid, tent/idrid (bn_adapt / tent rows skipped)
 recalibration_suite: p4j_coralsrc_shared: --bn_prior: no BN-adapted DEV/TEST predictions for bn/messidor_dev+test, bn/ddr_dev+test, bn/deepdrid_dev+test, bn/idrid_dev+test (bn_mlls_bcts_* / bn_bbse_quantile rows skipped)
-recalibration_suite: p4j_coralsrc_shared: 4 held-out sites analysed in 52.8 s (prior bootstrap 5.9 s)
+recalibration_suite: p4j_coralsrc_shared: 4 held-out sites analysed in 52.9 s (prior bootstrap 5.8 s)
 recalibration_suite: merged 810 rows of results/master/review2/recal_r1_exam/fewshot_head_draws.csv
 recalibration_suite: attached stored head predictions for 50 (tag, dataset, method, n) from results/master/recal_r1/head_preds
 
@@ -21,9 +21,9 @@ unlabelled_target       upa                           0      0.770    0.727     
                         em_raw_quantile               0      0.645    0.581      0.615                0.782
                         bbse_bayes                    0      0.742    0.588      0.680                0.701
                         bbse_quantile                 0      0.824    0.729      0.768                0.775
-                        mlls_bcts_bagged_quantile     0      0.689    0.441      0.566                0.660
-                        mlls_bcts_shrunk_quantile     0      0.692    0.442      0.566                0.665
-                        bbse_bagged_quantile          0      0.824    0.729      0.768                0.776
+                        mlls_bcts_bagged_quantile     0      0.689    0.442      0.566                0.660
+                        mlls_bcts_shrunk_quantile     0      0.694    0.442      0.566                0.665
+                        bbse_bagged_quantile          0      0.824    0.728      0.768                0.776
                         bbse_shrunk_quantile          0      0.830    0.732      0.769                0.777
                         bn_adapt_argmax               0      0.801    0.778      0.815                  NaN
                         bn_adapt_default_cuts         0      0.808    0.735      0.790                  NaN
@@ -67,9 +67,9 @@ unlabelled_target       upa                           0      0.705    0.673     
                         em_raw_quantile               0      0.597    0.558      0.495                0.779
                         bbse_bayes                    0      0.688    0.553      0.592                0.603
                         bbse_quantile                 0      0.793    0.714      0.722                0.739
-                        mlls_bcts_bagged_quantile     0      0.646    0.357      0.412                0.548
-                        mlls_bcts_shrunk_quantile     0      0.647    0.358      0.410                0.557
-                        bbse_bagged_quantile          0      0.792    0.714      0.721                0.739
+                        mlls_bcts_bagged_quantile     0      0.646    0.359      0.411                0.548
+                        mlls_bcts_shrunk_quantile     0      0.651    0.358      0.410                0.558
+                        bbse_bagged_quantile          0      0.792    0.712      0.721                0.739
                         bbse_shrunk_quantile          0      0.802    0.719      0.723                0.742
                         bn_adapt_argmax               0      0.763    0.765      0.790                  NaN
                         bn_adapt_default_cuts         0      0.773    0.715      0.740                  NaN
@@ -113,10 +113,10 @@ unlabelled_target       upa                           0        0.804            
                         em_raw_quantile               0        0.596                0.776
                         bbse_bayes                    0        0.704                0.707
                         bbse_quantile                 0        0.789                0.782
-                        mlls_bcts_bagged_quantile     0        0.557                0.658
-                        mlls_bcts_shrunk_quantile     0        0.560                0.666
+                        mlls_bcts_bagged_quantile     0        0.556                0.657
+                        mlls_bcts_shrunk_quantile     0        0.560                0.667
                         bbse_bagged_quantile          0        0.789                0.783
-                        bbse_shrunk_quantile          0        0.790                0.783
+                        bbse_shrunk_quantile          0        0.791                0.783
                         bn_adapt_argmax               0        0.830                  NaN
                         bn_adapt_default_cuts         0        0.808                  NaN
                         tent_argmax                   0        0.782                  NaN
@@ -148,4 +148,4 @@ all_dev_labels          all_dev_head_ft              -1        0.872            
 
 14 notes (NaN / skipped items) -> results/master/review2/recal_r1_exam/recal_notes.csv
 written: results/master/review2/recal_r1_exam/recal_draws.csv, recal_summary.csv, recal_compare.csv, prevalence_estimates.csv, binary_operating_points.csv, ordinal_discrimination.csv, indist_control.csv, aptos_dup_sensitivity.csv, recal_fitted.csv, recal_notes.csv; results/master/review2/recal_r1_exam/figures/fig_recal_levels, fig_recal_misspec, fig_recal_operating_points (.png/.pdf)
-timing: analyse p3b_joint 82.7 s; analyse p10d_ce 47.9 s; analyse p10q_ce 46.0 s; analyse p4j_coralsrc_shared 52.8 s; summarise 15.1 s; compare (incl. joint draws x TEST bootstrap) 50.4 s; other tables 0.7 s; figures 5.4 s; total 301.8 s
+timing: analyse p3b_joint 82.5 s; analyse p10d_ce 47.5 s; analyse p10q_ce 45.9 s; analyse p4j_coralsrc_shared 52.9 s; summarise 15.4 s; compare (incl. joint draws x TEST bootstrap) 51.7 s; other tables 0.8 s; figures 6.1 s; total 303.2 s

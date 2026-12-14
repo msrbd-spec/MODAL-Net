@@ -1,10 +1,10 @@
-review2/recal_r1_exam: rows 1740 (Review 1: 1740), compared 1740, max |QWK point change| 1.11e-02 -> CHECK (tell Claude)
-  Messidor-2 bootstrap unit: ['draws vs deterministic reference; joint with TEST resamples (override cluster (875 groups / 1395 images))']
-  Messidor-2 QWK interval width, median over comparisons: Review 1 0.0777 -> exam-clustered 0.0836
-review2/recal_unseen_exam: rows 606 (Review 1: 606), compared 606, max |QWK point change| 1.39e-03 -> CHECK (tell Claude)
-  Messidor-2 bootstrap unit: ['draws vs deterministic reference; joint with TEST resamples (override cluster (875 groups / 1395 images))']
-  Messidor-2 QWK interval width, median over comparisons: Review 1 0.0734 -> exam-clustered 0.0801
-messidor exams: mode heuristic, groups 889, sizes {'1': 34, '2': 855}, exams split across DEV/TEST 329
+review2/recal_r1_exam: rows 1740 (Review 1: 1740), compared 1740, max |QWK point change| 1.18e-02 -> CHECK (tell Claude)
+  Messidor-2 bootstrap unit: ['draws vs deterministic reference; joint with TEST resamples (override cluster (868 groups / 1395 images))']
+  Messidor-2 QWK interval width, median over comparisons: Review 1 0.0777 -> exam-clustered 0.0838
+review2/recal_unseen_exam: rows 606 (Review 1: 606), compared 606, max |QWK point change| 7.88e-04 -> CHECK (tell Claude)
+  Messidor-2 bootstrap unit: ['draws vs deterministic reference; joint with TEST resamples (override cluster (868 groups / 1395 images))']
+  Messidor-2 QWK interval width, median over comparisons: Review 1 0.0734 -> exam-clustered 0.0798
+messidor exams: mode exam_file, groups 874, sizes {'1': 4, '2': 870}, exams split across DEV/TEST 337
 head_ranking/head_ranking_summary.csv: present
 loso_s6_s10/loso_winners.csv: present
 shift_single_fold/shift_decomposition_contrasts.csv: present

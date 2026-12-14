@@ -1,6 +1,6 @@
 recalibration_suite: bootstrap groups overridden for messidor <- results/master/review2/messidor_exams/messidor_exam_groups.csv
 recalibration_suite: p3b_joint: no target-adaptation predictions for tent/sustech (bn_adapt / tent rows skipped)
-recalibration_suite: p3b_joint: 5 held-out sites analysed in 91.9 s (prior bootstrap 34.0 s)
+recalibration_suite: p3b_joint: 5 held-out sites analysed in 91.9 s (prior bootstrap 33.6 s)
 recalibration_suite: merged 405 rows of results/master/review2/recal_unseen_exam/fewshot_head_draws.csv
 recalibration_suite: attached stored head predictions for 25 (tag, dataset, method, n) from results/master/recal_unseen/head_preds
 
@@ -109,10 +109,10 @@ unlabelled_target       upa                           0        0.804
                         em_raw_quantile               0        0.596
                         bbse_bayes                    0        0.704
                         bbse_quantile                 0        0.789
-                        mlls_bcts_bagged_quantile     0        0.557
+                        mlls_bcts_bagged_quantile     0        0.556
                         mlls_bcts_shrunk_quantile     0        0.560
                         bbse_bagged_quantile          0        0.789
-                        bbse_shrunk_quantile          0        0.790
+                        bbse_shrunk_quantile          0        0.791
                         bn_adapt_argmax               0        0.830
                         bn_adapt_default_cuts         0        0.808
                         tent_argmax                   0        0.782
@@ -144,4 +144,4 @@ all_dev_labels          all_dev_head_ft              -1        0.872
 
 1 notes (NaN / skipped items) -> results/master/review2/recal_unseen_exam/recal_notes.csv
 written: results/master/review2/recal_unseen_exam/recal_draws.csv, recal_summary.csv, recal_compare.csv, prevalence_estimates.csv, binary_operating_points.csv, ordinal_discrimination.csv, indist_control.csv, aptos_dup_sensitivity.csv, recal_fitted.csv, recal_notes.csv; results/master/review2/recal_unseen_exam/figures/fig_recal_levels, fig_recal_misspec, fig_recal_operating_points (.png/.pdf)
-timing: analyse p3b_joint 91.9 s; summarise 4.7 s; compare (incl. joint draws x TEST bootstrap) 19.1 s; other tables 0.2 s; figures 2.2 s; total 118.4 s
+timing: analyse p3b_joint 91.9 s; summarise 4.8 s; compare (incl. joint draws x TEST bootstrap) 19.3 s; other tables 0.3 s; figures 2.3 s; total 118.9 s
