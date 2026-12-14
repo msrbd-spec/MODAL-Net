@@ -1,0 +1,30 @@
+{
+  "n_images": 1744,
+  "n_dev": 349,
+  "n_test": 1395,
+  "id_formats": {
+    "messidor_original": 1057,
+    "messidor_extension": 687
+  },
+  "split_file_groups": {
+    "dev": 349,
+    "test": 1395
+  },
+  "split_file_groups_all_singletons": true,
+  "searched_folder": "datasets/Messidor_2",
+  "exam_files_tried": [],
+  "mode": "heuristic",
+  "exam_file_used": "",
+  "n_groups": 889,
+  "group_sizes": {
+    "1": 34,
+    "2": 855
+  },
+  "n_groups_dev": 343,
+  "n_groups_test": 875,
+  "n_exams_split_across_dev_test": 329,
+  "n_images_in_split_exams": 658,
+  "images_by_source": {
+    "heuristic": 1744
+  }
+}
