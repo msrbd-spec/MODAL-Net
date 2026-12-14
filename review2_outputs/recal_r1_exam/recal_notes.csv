@@ -1,0 +1,15 @@
+tag,dataset,method,note
+p10q_ce,ddr,fewshot_g14,n=100 draw 2: no feasible cut-points on the drawn images: default cut-points used
+p4j_coralsrc_shared,messidor,bn_mlls_bcts_quantile,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_messidor_dev.npz): skipped
+p4j_coralsrc_shared,messidor,bn_mlls_bcts_bayes,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_messidor_dev.npz): skipped
+p4j_coralsrc_shared,messidor,bn_bbse_quantile,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_messidor_dev.npz): skipped
+p4j_coralsrc_shared,ddr,bn_mlls_bcts_quantile,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_ddr_dev.npz): skipped
+p4j_coralsrc_shared,ddr,bn_mlls_bcts_bayes,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_ddr_dev.npz): skipped
+p4j_coralsrc_shared,ddr,bn_bbse_quantile,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_ddr_dev.npz): skipped
+p4j_coralsrc_shared,deepdrid,bn_mlls_bcts_quantile,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_deepdrid_dev.npz): skipped
+p4j_coralsrc_shared,deepdrid,bn_mlls_bcts_bayes,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_deepdrid_dev.npz): skipped
+p4j_coralsrc_shared,deepdrid,bn_bbse_quantile,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_deepdrid_dev.npz): skipped
+p4j_coralsrc_shared,idrid,bn_mlls_bcts_quantile,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_idrid_dev.npz): skipped
+p4j_coralsrc_shared,idrid,bn_mlls_bcts_bayes,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_idrid_dev.npz): skipped
+p4j_coralsrc_shared,idrid,bn_bbse_quantile,BN-adapted DEV/TEST predictions absent (results/phase4j_label_loss/p4j_coralsrc_shared/target_adapt/bn/predictions_idrid_dev.npz): skipped
+"p3b_joint,p10d_ce,p10q_ce,p4j_coralsrc_shared",MEAN_COMMON,-,"MEAN_COMMON = unweighted mean over the held-out datasets analysed for EVERY tag (intersection): messidor,idrid; per-tag held-out sets: p3b_joint: messidor,ddr,deepdrid,idrid; p10d_ce: messidor,deepdrid,idrid; p10q_ce: messidor,ddr,idrid; p4j_coralsrc_shared: messidor,ddr,deepdrid,idrid"
