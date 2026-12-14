@@ -1,0 +1,2 @@
+{"tag": "p3b_joint", "joint_eyepacs": true, "seed": 0, "eyepacs_max": 20000, "label_file": "datasets/EyePACS/trainLabels.csv/trainLabels.csv", "label_file_md5": "fc8f7d5b7d83187c9dea7aae73bbce9b", "rows_label_file": 35126, "rows_subset": 20000, "subset_ids_md5": "902135ff7bc927e68c947fb2741b219d", "grade_counts_subset": {"0": 14668, "1": 1391, "2": 3013, "3": 507, "4": 421}, "images_found_on_disk": 20000}
+written to results/master/review2/eyepacs_subset

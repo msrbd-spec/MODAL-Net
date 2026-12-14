@@ -1,0 +1,23 @@
+      tag  dataset   n  g0_mean  g1_mean  g2_mean  g3_mean  g4_mean  zero_g1  zero_g3  zero_g4
+p3b_joint messidor  10     5.65     1.70     2.05     0.35     0.25        3       13       15
+p3b_joint messidor  25    15.05     3.70     5.20     0.50     0.55        1       12       11
+p3b_joint messidor  50    28.75     7.85    11.25     1.20     0.95        0        6        6
+p3b_joint messidor 100    57.55    15.75    21.40     2.80     2.50        0        0        2
+p3b_joint      ddr  10     4.65     0.35     3.95     0.25     0.80       15       15        8
+p3b_joint      ddr  25    12.30     1.15     8.40     0.60     2.55        4       10        1
+p3b_joint      ddr  50    24.35     2.00    18.70     0.85     4.10        1        8        0
+p3b_joint      ddr 100    50.20     4.60    36.10     1.70     7.40        0        5        0
+p3b_joint deepdrid  10     4.25     1.05     1.85     2.10     0.75        6        2        9
+p3b_joint deepdrid  25    11.35     3.00     5.25     4.15     1.25        0        0        7
+p3b_joint deepdrid  50    21.35     5.85    12.00     8.85     1.95        0        0        1
+p3b_joint deepdrid 100    44.45    11.35    23.00    16.00     5.20        0        0        0
+p3b_joint    idrid  10     3.10     0.55     3.00     1.70     1.65       12        4        3
+p3b_joint    idrid  25     8.35     1.30     8.60     4.05     2.70        4        0        0
+p3b_joint    idrid  50    16.35     2.35    16.35     9.45     5.50        2        0        0
+p3b_joint    idrid 100    33.25     3.90    33.60    17.65    11.60        0        0        0
+p3b_joint  sustech  10     6.05     0.10     3.15     0.35     0.35       18       14       13
+p3b_joint  sustech  25    14.25     0.25     7.60     1.60     1.30       16        5        5
+p3b_joint  sustech  50    27.90     0.90    15.15     3.35     2.70        6        0        1
+p3b_joint  sustech 100    54.25     1.60    32.15     6.75     5.25        1        0        0
+joined methods: ['fewshot_plain', 'fewshot_shrink', 'fewshot_g14', 'fewshot_head_ft']
+written: results/master/review2/audit_counts/audit_draw_counts.csv (400 rows), audit_count_summary.csv (20 rows)

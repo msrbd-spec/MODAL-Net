@@ -1,0 +1,19 @@
+server_verify_bundle: 2026-12-14 10:51 in /home/sr5/imam.bokhary/project/LTA/Prepare_Data/envs/DR
+list: review2_runs/review2_base.md5 (16 files); python: Python 3.9.16
+OK 13, FAILED 3, MISSING 0, not compiling 0
+tools/loso_selection.py: FAILED (expected 983e403b2484ccc33d3b606a868618f6, found 0e14c58bef7a5a9dbecc96fe7fa715b8)
+tools/recalibration_suite.py: FAILED (expected 16e54295af3df664ca609e3e17e96e83, found a407251168571e1f1d2afb944e90bab5)
+tools/shift_decomposition.py: FAILED (expected 5f901b90b839dd9d3d0432d6e713bdac, found f5bacbcff3241b74432da113e96dc7ff)
+tools/fewshot_head.py: OK
+tools/adaptation_curve.py: OK
+src/evaluation/clinical.py: OK
+src/evaluation/cutpoints.py: OK
+src/evaluation/metrics.py: OK
+src/evaluation/tables.py: OK
+src/evaluation/label_shift.py: OK
+src/data/splits.py: OK
+src/utils/config.py: OK
+tests/conftest.py: OK
+tests/test_loso_selection.py: OK
+tests/test_fewshot_head_r1.py: OK
+tests/test_shift_decomposition.py: OK

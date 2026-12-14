@@ -1,0 +1,40 @@
+
+=== stage 6: phase4j_label_loss, reference p3b_joint, sites messidor,ddr,deepdrid,idrid ===
+phase_select phase4j_label_loss (amended, report only): best arm p4j_coralsrc_shared; WINNER.txt and summaries untouched -> results/phase4j_label_loss/phase_table_amended_loso_full.csv
+phase_select phase4j_label_loss (amended, report only): best arm p4j_coralsrc_shared; WINNER.txt and summaries untouched -> results/phase4j_label_loss/phase_table_amended_loso_messidor.csv
+phase_select phase4j_label_loss (amended, report only): best arm p3b_joint; WINNER.txt and summaries untouched -> results/phase4j_label_loss/phase_table_amended_loso_ddr.csv
+phase_select phase4j_label_loss (amended, report only): best arm p3b_joint; WINNER.txt and summaries untouched -> results/phase4j_label_loss/phase_table_amended_loso_deepdrid.csv
+phase_select phase4j_label_loss (amended, report only): best arm p3b_joint; WINNER.txt and summaries untouched -> results/phase4j_label_loss/phase_table_amended_loso_idrid.csv
+phase4j_label_loss: original phase tables, WINNER.txt and summaries unchanged (hash check)
+note: ddr = training source(s) of reference p10d_ce: not a selection site here
+
+=== stage 10: phase10_ms_ddr, reference p10d_ce, sites messidor,deepdrid,idrid ===
+phase_select phase10_ms_ddr (amended, report only): best arm p10d_ce; WINNER.txt and summaries untouched -> results/phase10_ms_ddr/phase_table_amended_loso_full.csv
+phase_select phase10_ms_ddr (amended, report only): best arm p10d_ce; WINNER.txt and summaries untouched -> results/phase10_ms_ddr/phase_table_amended_loso_messidor.csv
+phase_select phase10_ms_ddr (amended, report only): best arm p10d_ce; WINNER.txt and summaries untouched -> results/phase10_ms_ddr/phase_table_amended_loso_deepdrid.csv
+phase_select phase10_ms_ddr (amended, report only): best arm p10d_ce; WINNER.txt and summaries untouched -> results/phase10_ms_ddr/phase_table_amended_loso_idrid.csv
+phase10_ms_ddr: original phase tables, WINNER.txt and summaries unchanged (hash check)
+note: deepdrid = training source(s) of reference p10q_ce: not a selection site here
+
+=== stage 10: phase10_ms_deepdrid, reference p10q_ce, sites messidor,ddr,idrid ===
+phase_select phase10_ms_deepdrid (amended, report only): best arm p10q_ce; WINNER.txt and summaries untouched -> results/phase10_ms_deepdrid/phase_table_amended_loso_full.csv
+phase_select phase10_ms_deepdrid (amended, report only): best arm p10q_coralsh; WINNER.txt and summaries untouched -> results/phase10_ms_deepdrid/phase_table_amended_loso_messidor.csv
+phase_select phase10_ms_deepdrid (amended, report only): best arm p10q_ce; WINNER.txt and summaries untouched -> results/phase10_ms_deepdrid/phase_table_amended_loso_ddr.csv
+phase_select phase10_ms_deepdrid (amended, report only): best arm p10q_ce; WINNER.txt and summaries untouched -> results/phase10_ms_deepdrid/phase_table_amended_loso_idrid.csv
+phase10_ms_deepdrid: original phase tables, WINNER.txt and summaries unchanged (hash check)
+
+=== LOSO selection summary ===
+stage 6 (phase4j_label_loss, amended rule): WINNER.txt = p4j_coralsrc_shared, re-run with all sites = p4j_coralsrc_shared; left out messidor -> p4j_coralsrc_shared (same vs WINNER.txt; same vs re-run; runner-up p4j_coral, margin 0.0274 [0.0133, 0.0441])
+stage 6 (phase4j_label_loss, amended rule): WINNER.txt = p4j_coralsrc_shared, re-run with all sites = p4j_coralsrc_shared; left out ddr -> p3b_joint (DIFFERENT vs WINNER.txt; different vs re-run; runner-up p4j_coralsrc_shared, margin -0.0194 [-0.0366, -0.002])
+stage 6 (phase4j_label_loss, amended rule): WINNER.txt = p4j_coralsrc_shared, re-run with all sites = p4j_coralsrc_shared; left out deepdrid -> p3b_joint (DIFFERENT vs WINNER.txt; different vs re-run; runner-up p4j_coralsrc_shared, margin -0.0181 [-0.0329, -0.0037])
+stage 6 (phase4j_label_loss, amended rule): WINNER.txt = p4j_coralsrc_shared, re-run with all sites = p4j_coralsrc_shared; left out idrid -> p3b_joint (DIFFERENT vs WINNER.txt; different vs re-run; runner-up p4j_coralsrc_shared, margin -0.0101 [-0.0273, 0.0065])
+stage 10 (phase10_ms_ddr, amended rule): WINNER.txt = p10d_ce, re-run with all sites = p10d_ce; left out messidor -> p10d_ce (same vs WINNER.txt; same vs re-run; runner-up p10d_coralsrc, margin -0.0041 [-0.0236, 0.0139])
+stage 10 (phase10_ms_ddr, amended rule): WINNER.txt = p10d_ce, re-run with all sites = p10d_ce; left out deepdrid -> p10d_ce (same vs WINNER.txt; same vs re-run; runner-up p10d_coralsrc, margin -0.0148 [-0.0342, 0.0024])
+stage 10 (phase10_ms_ddr, amended rule): WINNER.txt = p10d_ce, re-run with all sites = p10d_ce; left out idrid -> p10d_ce (same vs WINNER.txt; same vs re-run; runner-up p10d_coralsh, margin 0.0017 [-0.0116, 0.0148])
+stage 10 (phase10_ms_deepdrid, amended rule): WINNER.txt = p10q_ce, re-run with all sites = p10q_ce; left out messidor -> p10q_coralsh (DIFFERENT vs WINNER.txt; different vs re-run; runner-up p10q_coralsrc, margin 0.0111 [0.0032, 0.0195])
+stage 10 (phase10_ms_deepdrid, amended rule): WINNER.txt = p10q_ce, re-run with all sites = p10q_ce; left out ddr -> p10q_ce (same vs WINNER.txt; same vs re-run; runner-up p10q_coralsh, margin -0.0147 [-0.0358, 0.0074])
+stage 10 (phase10_ms_deepdrid, amended rule): WINNER.txt = p10q_ce, re-run with all sites = p10q_ce; left out idrid -> p10q_ce (same vs WINNER.txt; same vs re-run; runner-up p10q_coralsh, margin -0.0039 [-0.0219, 0.0135])
+RESULT: the winner differs from WINNER.txt for: stage 6 amended without ddr -> p3b_joint (WINNER.txt p4j_coralsrc_shared); stage 6 amended without deepdrid -> p3b_joint (WINNER.txt p4j_coralsrc_shared); stage 6 amended without idrid -> p3b_joint (WINNER.txt p4j_coralsrc_shared); stage 10 amended without messidor -> p10q_coralsh (WINNER.txt p10q_ce)
+Next steps (REVIEW1_TODO C1a/C1b): a different stage-5 winner that exists already -> tools/recalibration_suite.py --tags <winner> --out_dir results/master/recal_loso; a different stage-3 winner -> C1b (GPU).
+
+Written: results/master/review2/loso_s6_s10/loso_winners.csv, results/master/review2/loso_s6_s10/loso_arms.csv

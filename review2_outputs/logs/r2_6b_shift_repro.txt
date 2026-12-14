@@ -1,0 +1,31 @@
+
+QWK contrasts, MEAN over held-out sites (mean over draws; A0/A/B semi-synthetic):
+contrast            gain_bayes  gain_cuts_over_bayes  gain_quantile  mlls_recovery
+tag       scenario                                                                
+p10d_ce   A              0.005                -0.001          0.002            NaN
+          A-A0           0.005                 0.002          0.008            NaN
+          A0             0.001                -0.003         -0.005            NaN
+          B              0.004                 0.032          0.039            NaN
+          B-A0           0.003                 0.035          0.044            NaN
+          C             -0.011                 0.055          0.048         11.833
+          C-A           -0.017                 0.056          0.046            NaN
+          C-B           -0.015                 0.023          0.010            NaN
+p10q_ce   A             -0.001                -0.001          0.001            NaN
+          A-A0           0.001                 0.001          0.004            NaN
+          A0            -0.002                -0.002         -0.003            NaN
+          B             -0.013                 0.044          0.024         26.930
+          B-A0          -0.011                 0.046          0.026            NaN
+          C             -0.029                 0.067          0.030         13.581
+          C-A           -0.028                 0.068          0.028            NaN
+          C-B           -0.016                 0.023          0.006            NaN
+p3b_joint A              0.001                 0.001          0.003            NaN
+          A-A0           0.003                 0.002          0.004            NaN
+          A0            -0.002                -0.001         -0.001            NaN
+          B             -0.005                 0.036          0.026            NaN
+          B-A0          -0.003                 0.038          0.027            NaN
+          C             -0.023                 0.065          0.038         12.509
+          C-A           -0.024                 0.065          0.035            NaN
+          C-B           -0.017                 0.029          0.012            NaN
+
+written: /tmp/r2_shift_check/shift_decomposition.csv, shift_decomposition_contrasts.csv, shift_decomposition_draws.csv, shift_decomposition_fitted.csv, shift_decomposition_notes.csv; /tmp/r2_shift_check/fig.png/.pdf (R=50, seed=0)
+rows 4420 4420 matched 4420 max |diff| 0.0

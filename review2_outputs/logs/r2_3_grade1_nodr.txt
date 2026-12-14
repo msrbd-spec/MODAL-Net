@@ -1,0 +1,55 @@
+      tag           set   pred_type  n_nodr  mean_p1_nodr  share_argmax1_nodr
+p3b_joint     aptos_oof single_fold    1606        0.0271              0.0125
+p3b_joint    aptos_test    ensemble     199        0.0338              0.0101
+p3b_joint    aptos_test single_fold     199        0.0285              0.0141
+p3b_joint  messidor_dev    ensemble     202        0.1663              0.0396
+p3b_joint  messidor_dev single_fold     202        0.1459              0.0505
+p3b_joint messidor_test    ensemble     815        0.1652              0.0331
+p3b_joint messidor_test single_fold     815        0.1451              0.0537
+p3b_joint       ddr_dev    ensemble    1212        0.0847              0.0033
+p3b_joint       ddr_dev single_fold    1212        0.0643              0.0056
+p3b_joint      ddr_test    ensemble    1786        0.1201              0.0062
+p3b_joint      ddr_test single_fold    1786        0.0905              0.0139
+p3b_joint  deepdrid_dev    ensemble     173        0.2056              0.1098
+p3b_joint  deepdrid_dev single_fold     173        0.1877              0.1133
+p3b_joint deepdrid_test    ensemble     200        0.1834              0.0700
+p3b_joint deepdrid_test single_fold     200        0.1656              0.0850
+p3b_joint     idrid_dev    ensemble     134        0.1824              0.1045
+p3b_joint     idrid_dev single_fold     134        0.1597              0.1418
+p3b_joint    idrid_test    ensemble      34        0.3767              0.5294
+p3b_joint    idrid_test single_fold      34        0.3697              0.4353
+p3b_joint   sustech_dev    ensemble     126        0.1407              0.0238
+p3b_joint   sustech_dev single_fold     126        0.1134              0.0794
+p3b_joint  sustech_test    ensemble     504        0.1568              0.0575
+p3b_joint  sustech_test single_fold     504        0.1276              0.0925
+  p10d_ce     aptos_oof single_fold    1606        0.0199              0.0162
+  p10d_ce    aptos_test    ensemble     199        0.0204              0.0151
+  p10d_ce    aptos_test single_fold     199        0.0196              0.0171
+  p10d_ce  messidor_dev    ensemble     202        0.1424              0.0396
+  p10d_ce  messidor_dev single_fold     202        0.1349              0.0634
+  p10d_ce messidor_test    ensemble     815        0.1396              0.0491
+  p10d_ce messidor_test single_fold     815        0.1324              0.0609
+  p10d_ce  deepdrid_dev    ensemble     173        0.1618              0.0751
+  p10d_ce  deepdrid_dev single_fold     173        0.1589              0.0717
+  p10d_ce deepdrid_test    ensemble     200        0.1478              0.0350
+  p10d_ce deepdrid_test single_fold     200        0.1441              0.0530
+  p10d_ce     idrid_dev    ensemble     134        0.1873              0.2239
+  p10d_ce     idrid_dev single_fold     134        0.1840              0.1910
+  p10d_ce    idrid_test    ensemble      34        0.3844              0.4412
+  p10d_ce    idrid_test single_fold      34        0.3848              0.4412
+  p10q_ce     aptos_oof single_fold    1606        0.0252              0.0125
+  p10q_ce    aptos_test    ensemble     199        0.0355              0.0151
+  p10q_ce    aptos_test single_fold     199        0.0275              0.0181
+  p10q_ce  messidor_dev    ensemble     202        0.1838              0.0099
+  p10q_ce  messidor_dev single_fold     202        0.1468              0.0505
+  p10q_ce messidor_test    ensemble     815        0.1873              0.0221
+  p10q_ce messidor_test single_fold     815        0.1537              0.0682
+  p10q_ce       ddr_dev    ensemble    1212        0.1920              0.0338
+  p10q_ce       ddr_dev single_fold    1212        0.1497              0.0927
+  p10q_ce      ddr_test    ensemble    1786        0.2490              0.0342
+  p10q_ce      ddr_test single_fold    1786        0.2045              0.1505
+  p10q_ce     idrid_dev    ensemble     134        0.2569              0.2388
+  p10q_ce     idrid_dev single_fold     134        0.2267              0.2433
+  p10q_ce    idrid_test    ensemble      34        0.4294              0.5000
+  p10q_ce    idrid_test single_fold      34        0.4214              0.4941
+written: results/master/review2/grade1_nodr/grade1_nodr.csv (106 rows)

@@ -1,0 +1,4 @@
+images 1744 (DEV 349, TEST 1395); id formats {'messidor_original': 1057, 'messidor_extension': 687}
+split-file groups: {'dev': 349, 'test': 1395} (all singletons: True)
+MODE heuristic: 889 groups, sizes {'1': 34, '2': 855}, exams split across DEV/TEST 329
+written: results/master/review2/messidor_exams/messidor_exam_groups.csv, messidor_exam_report.json, messidor_files_found.csv
