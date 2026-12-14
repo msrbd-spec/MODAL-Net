@@ -1,0 +1,7 @@
+tag,dataset,n_test,c_index,auroc_ovr_0,auroc_ovr_1,auroc_ovr_2,auroc_ovr_3,auroc_ovr_4,auroc_ge_1,auroc_ge_2,auroc_ge_3,auroc_ge_4,auroc_referable,note
+p3b_joint,messidor,1395.0,0.868109,0.854197,0.655533,0.912956,0.978852,0.981451,0.854197,0.956559,0.988487,0.981451,0.915433,ranking metrics of E and P(grade>=2): independent of every cut-point / recalibration method
+p3b_joint,ddr,3638.0,0.909431,0.925218,0.757616,0.856698,0.924451,0.948048,0.925218,0.918176,0.953214,0.948048,0.906369,ranking metrics of E and P(grade>=2): independent of every cut-point / recalibration method
+p3b_joint,deepdrid,399.0,0.95672,0.97108,0.849765,0.9509,0.954553,0.919261,0.97108,0.985963,0.987254,0.919261,0.986066,ranking metrics of E and P(grade>=2): independent of every cut-point / recalibration method
+p3b_joint,idrid,103.0,0.87173,0.910912,0.781633,0.742077,0.790727,0.905983,0.910912,0.928285,0.894366,0.905983,0.927083,ranking metrics of E and P(grade>=2): independent of every cut-point / recalibration method
+p3b_joint,sustech,919.0,0.981367,0.996381,0.909399,0.968848,0.950499,0.951168,0.996381,0.999101,0.965609,0.951168,0.999222,ranking metrics of E and P(grade>=2): independent of every cut-point / recalibration method
+p3b_joint,MEAN,1383.75,0.901497,0.915352,0.761136,0.865658,0.912146,0.938686,0.915352,0.947246,0.95583,0.938686,0.933738,ranking metrics of E and P(grade>=2): independent of every cut-point / recalibration method
