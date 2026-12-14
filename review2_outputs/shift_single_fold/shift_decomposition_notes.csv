@@ -1,0 +1,5 @@
+tag,dataset,method,note
+-,-,helpers,loading / temperature helpers: tools.recalibration_suite
+p3b_joint,-,target_pred,"single_fold: one fold model per site image (random, seed 0); raw per-fold probabilities on T = 1.8273"
+p10d_ce,-,target_pred,"single_fold: one fold model per site image (random, seed 0); raw per-fold probabilities on T = 1.5551"
+p10q_ce,-,target_pred,"single_fold: one fold model per site image (random, seed 0); raw per-fold probabilities on T = 2.0571"
