@@ -12,19 +12,25 @@
   },
   "split_file_groups_all_singletons": true,
   "searched_folder": "datasets/Messidor_2",
-  "exam_files_tried": [],
-  "mode": "heuristic",
-  "exam_file_used": "",
-  "n_groups": 889,
+  "exam_files_tried": [
+    {
+      "file": "datasets/Messidor_2/messidor-2.csv",
+      "info": "1740 of 1744 split images found in rows with >= 2 image names"
+    }
+  ],
+  "mode": "exam_file",
+  "exam_file_used": "datasets/Messidor_2/messidor-2.csv",
+  "n_groups": 874,
   "group_sizes": {
-    "1": 34,
-    "2": 855
+    "1": 4,
+    "2": 870
   },
   "n_groups_dev": 343,
-  "n_groups_test": 875,
-  "n_exams_split_across_dev_test": 329,
-  "n_images_in_split_exams": 658,
+  "n_groups_test": 868,
+  "n_exams_split_across_dev_test": 337,
+  "n_images_in_split_exams": 674,
   "images_by_source": {
-    "heuristic": 1744
+    "exam_file": 1740,
+    "singleton": 4
   }
 }
