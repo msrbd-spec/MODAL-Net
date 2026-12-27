@@ -11,7 +11,8 @@ Written 2026-12-24, rewritten 2026-12-27 so that **no `.sh` file is run** and **
 
 **General rules**
 - Every command is copy-paste. Server paths are relative to the repo root.
-- **No GPU job.** Every step is `env/bin/python ...` or a plain shell command inside tmux.
+- **No GPU job.** Every step is `env/bin/python ...` or a plain shell command.
+- **One terminal only. No tmux, no second window.** Short steps run in the normal way and you wait for them. The two long runs (R3-2, R3-3) are started in the background of the same terminal with `nohup ... &`. They keep running even if the connection drops, and you check them with one status command.
 - Every step writes to a **new** folder `results/master/review3/...`. Nothing of Review 1 or 2 is overwritten.
 - If a check fails, stop that step, do not improvise, and send Claude the last 30 lines of its log (`tail -30 outputs/review3/<log>.txt`).
 - Uploads are **plain copies by hand** (WinSCP → PC → GitHub web page). No zip. Upload **only the files listed in section U**; everything else stays on the server.
@@ -48,7 +49,7 @@ Written 2026-12-24, rewritten 2026-12-27 so that **no `.sh` file is run** and **
 
 - [ ] S1–S5 Preparation (≈ 20–30 min, tests included)
 - [ ] R3-1 clean TEST list (≈ 10 s)
-- [ ] R3-2 and R3-3 recalibration runs, **in parallel** in two tmux windows (≈ 30–60 min)
+- [ ] R3-2 and R3-3 recalibration runs, started together in the background of the same terminal (≈ 30–60 min)
 - [ ] R3-4 check, R3-5 reproducibility export (≈ 1 min)
 - [ ] U1–U4 copy by hand and upload (≈ 15 min)
 
@@ -57,10 +58,9 @@ Written 2026-12-24, rewritten 2026-12-27 so that **no `.sh` file is run** and **
 ```
 S1 → S2 → S3 → S4 → S5 (tests)
                          └→ R3-1 (clean list, 10 s)   ← must finish first: R3-2 and R3-3 read its file
-                              └→ start together:
-                                   window 1: R3-2 recalibration, 4 models, clean Messidor-2 TEST   (30–60 min)
-                                   window 2: R3-3 recalibration, main model + SUSTech-SYSU, clean   (30–60 min)
-                              └→ window 0, any time: R3-5 reproducibility export (seconds)
+                              └→ R3-2 and R3-3: start both in the background (same terminal)   (30–60 min)
+                                   └→ while they run: R3-5 reproducibility export (seconds)
+                                   └→ status command until both are finished
                          R3-2 and R3-3 done → R3-4 check → U1–U4 upload
 ```
 
@@ -75,21 +75,15 @@ S1 → S2 → S3 → S4 → S5 (tests)
   Result: `DR/review3_runs/review3_code.tgz`, `DR/review3_runs/RUNBOOK.md`, ...
 - Copy code only. **Never copy `results/`, `splits/`, `checkpoints/` or `paper_inputs/` from the Mac or PC to the server.**
 
-### S2 — Server: log in, tmux, log folder (≈ 1 min)
+### S2 — Server: log in, log folder (≈ 1 min)
 
 - [ ] Log in, then:
   ```bash
   cd /home/sr5/imam.bokhary/project/LTA/Prepare_Data/envs/DR
   export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
-  tmux new -s r3          # later: tmux attach -t r3
   mkdir -p outputs/review3 results/master/review3
   ```
-  New tmux window: `Ctrl-b c`. Switch: `Ctrl-b n` (next) or `Ctrl-b 0` … `Ctrl-b 2`. Leave tmux running: `Ctrl-b d`.
-  **In every new window, paste these two lines first:**
-  ```bash
-  cd /home/sr5/imam.bokhary/project/LTA/Prepare_Data/envs/DR
-  export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
-  ```
+- **If the connection drops or you log in again later, paste the first two lines again** (`cd ...` and `export ...`) before any other command.
 
 ### S3 — Server: are the inputs still there? (≈ 10 s)
 
@@ -144,7 +138,7 @@ S1 → S2 → S3 → S4 → S5 (tests)
 
 ## R. Runs
 
-### R3-1 — Clean Messidor-2 TEST list (window 0, ≈ 10 s). **Run this first.**
+### R3-1 — Clean Messidor-2 TEST list (≈ 10 s). **Run this first.**
 
 - [ ] Run:
   ```bash
@@ -159,18 +153,18 @@ S1 → S2 → S3 → S4 → S5 (tests)
   ```
 - If the numbers differ, continue, but tell Claude the three lines.
 
-### Long steps: open two more tmux windows
+### R3-2 and R3-3 — the two long runs, in the background of the same terminal
 
-Press `Ctrl-b c` twice, then paste the two login lines from S2 in each window.
+You paste R3-2, then immediately R3-3. Each command returns at once and prints a job number (for example `[1] 12345`); the run continues in the background and writes only to its log file. Nothing appears on the screen while they run.
 
-### R3-2 — Recalibration, 4 models, clean Messidor-2 TEST (window 1, ≈ 30–60 min)
+### R3-2 — Recalibration, 4 models, clean Messidor-2 TEST (background, ≈ 30–60 min)
 
 - [ ] Run these two lines:
   ```bash
   mkdir -p results/master/review3/recal_r1_exam_clean && cp results/master/recal_r1/fewshot_head_draws.csv results/master/review3/recal_r1_exam_clean/
-  env/bin/python tools/recalibration_suite.py --tags p3b_joint,p10d_ce,p10q_ce,p4j_coralsrc_shared --extra_refs oracle_bayes,all_dev_cuts,all_dev_head_ft --noninf_margin 0.02 --ref_prevalences 0.0617,0.2227 --extra_aggregate MEAN_NO_IDRID=messidor,ddr,deepdrid --extra_aggregate MEAN_NO_MESSIDOR=ddr,deepdrid,idrid --constrained --bn_prior --per_grade --joint_summary --head_preds results/master/recal_r1/head_preds --group_override messidor=results/master/review2/messidor_exams/messidor_exam_groups.csv --test_subset messidor=results/master/review3/messidor_clean/messidor_test_clean.csv --out_dir results/master/review3/recal_r1_exam_clean --fig_dir results/master/review3/recal_r1_exam_clean/figures 2>&1 | tee outputs/review3/r3_2_recal_r1_exam_clean.txt
+  nohup env/bin/python tools/recalibration_suite.py --tags p3b_joint,p10d_ce,p10q_ce,p4j_coralsrc_shared --extra_refs oracle_bayes,all_dev_cuts,all_dev_head_ft --noninf_margin 0.02 --ref_prevalences 0.0617,0.2227 --extra_aggregate MEAN_NO_IDRID=messidor,ddr,deepdrid --extra_aggregate MEAN_NO_MESSIDOR=ddr,deepdrid,idrid --constrained --bn_prior --per_grade --joint_summary --head_preds results/master/recal_r1/head_preds --group_override messidor=results/master/review2/messidor_exams/messidor_exam_groups.csv --test_subset messidor=results/master/review3/messidor_clean/messidor_test_clean.csv --out_dir results/master/review3/recal_r1_exam_clean --fig_dir results/master/review3/recal_r1_exam_clean/figures > outputs/review3/r3_2_recal_r1_exam_clean.txt 2>&1 &
   ```
-- These lines should appear:
+- When it has finished, its log `outputs/review3/r3_2_recal_r1_exam_clean.txt` should contain these lines:
   - `recalibration_suite: bootstrap groups overridden for messidor <- results/master/review2/messidor_exams/messidor_exam_groups.csv`
   - `recalibration_suite: TEST restricted for messidor <- results/master/review3/messidor_clean/messidor_test_clean.csv`
   - `TEST restricted to 1058 of 1395 images ...` (once per model)
@@ -180,14 +174,14 @@ Press `Ctrl-b c` twice, then paste the two login lines from S2 in each window.
 - This is the Review-2 command R2-7 with three additions: `--test_subset`, the extra mean without Messidor-2, and the new output folder. The same harmless BN note for `p4j_coralsrc_shared` as before may appear.
 - A line containing `head rows without stored TEST predictions ... set to NaN` should **not** appear. If it does, continue, but tell Claude.
 
-### R3-3 — Recalibration, main model with SUSTech-SYSU, clean Messidor-2 TEST (window 2, ≈ 30–60 min)
+### R3-3 — Recalibration, main model with SUSTech-SYSU, clean Messidor-2 TEST (background, ≈ 30–60 min)
 
-- [ ] Start this at the same time as R3-2. Run these two lines:
+- [ ] Right after R3-2, in the same terminal, run these two lines:
   ```bash
   mkdir -p results/master/review3/recal_unseen_exam_clean && cp results/master/recal_unseen/fewshot_head_draws.csv results/master/review3/recal_unseen_exam_clean/
-  env/bin/python tools/recalibration_suite.py --tags p3b_joint --datasets messidor,ddr,deepdrid,idrid,sustech --extra_refs oracle_bayes,all_dev_cuts,all_dev_head_ft --noninf_margin 0.02 --ref_prevalences 0.0617,0.2227 --extra_aggregate MEAN_NO_IDRID=messidor,ddr,deepdrid --extra_aggregate MEAN_NO_MESSIDOR=ddr,deepdrid,idrid --constrained --bn_prior --per_grade --joint_summary --head_preds results/master/recal_unseen/head_preds --group_override messidor=results/master/review2/messidor_exams/messidor_exam_groups.csv --test_subset messidor=results/master/review3/messidor_clean/messidor_test_clean.csv --out_dir results/master/review3/recal_unseen_exam_clean --fig_dir results/master/review3/recal_unseen_exam_clean/figures 2>&1 | tee outputs/review3/r3_3_recal_unseen_exam_clean.txt
+  nohup env/bin/python tools/recalibration_suite.py --tags p3b_joint --datasets messidor,ddr,deepdrid,idrid,sustech --extra_refs oracle_bayes,all_dev_cuts,all_dev_head_ft --noninf_margin 0.02 --ref_prevalences 0.0617,0.2227 --extra_aggregate MEAN_NO_IDRID=messidor,ddr,deepdrid --extra_aggregate MEAN_NO_MESSIDOR=ddr,deepdrid,idrid --constrained --bn_prior --per_grade --joint_summary --head_preds results/master/recal_unseen/head_preds --group_override messidor=results/master/review2/messidor_exams/messidor_exam_groups.csv --test_subset messidor=results/master/review3/messidor_clean/messidor_test_clean.csv --out_dir results/master/review3/recal_unseen_exam_clean --fig_dir results/master/review3/recal_unseen_exam_clean/figures > outputs/review3/r3_3_recal_unseen_exam_clean.txt 2>&1 &
   ```
-- These lines should appear:
+- When it has finished, its log `outputs/review3/r3_3_recal_unseen_exam_clean.txt` should contain these lines:
   - `bootstrap groups overridden for messidor ...`
   - `TEST restricted for messidor ...`
   - `TEST restricted to 1058 of 1395 images ...`
@@ -195,7 +189,19 @@ Press `Ctrl-b c` twice, then paste the two login lines from S2 in each window.
   - `attached stored head predictions for 25 ...`
   - last: `timing: ... total ... s`
 
-### R3-4 — Check (window 0, after R3-2 and R3-3 have both ended, ≈ 10 s)
+### Status — are R3-2 and R3-3 still running? (repeat every 10–15 min)
+
+- [ ] Run:
+  ```bash
+  pgrep -f "recalibration_suite.py" | wc -l; tail -n 2 outputs/review3/r3_2_recal_r1_exam_clean.txt outputs/review3/r3_3_recal_unseen_exam_clean.txt
+  ```
+- The first number is how many of the two runs are still going: `2`, `1` or `0`.
+- **Both are finished when the number is `0` and the last line of both logs starts with `timing:`.** Then go on to R3-4.
+- If the number is `0` but a log does not end with `timing:` (for example it ends with `Traceback` or `Error`), that run failed. Send Claude `tail -30` of that log.
+- If the connection drops, nothing is lost. Log in again, paste the two lines of S2, and run the status command.
+- Meanwhile you can do R3-5 (seconds).
+
+### R3-4 — Check (after R3-2 and R3-3 have both finished, ≈ 10 s)
 
 - [ ] Run:
   ```bash
@@ -212,7 +218,7 @@ Press `Ctrl-b c` twice, then paste the two login lines from S2 in each window.
   - last line: `ALL CHECKS OK`
 - If you see `CHECK (tell Claude)` or `NOT FOUND`, still upload (section U), and tell Claude the line.
 
-### R3-5 — Reproducibility export (window 0, any time after S5, ≈ 5 s)
+### R3-5 — Reproducibility export (any time after S5, also while R3-2 and R3-3 run; ≈ 5 s)
 
 - [ ] Run:
   ```bash
@@ -316,4 +322,5 @@ The largest file is `recal_r1_exam_clean/recal_compare.csv`, about 12 MB, which 
 | `--test_subset messidor: ... listed ids are not TEST ids` | stop; send the line to Claude |
 | `--group_override messidor: ... not found` | the Review-2 file is gone; tell Claude |
 | `WARNING` in R3-5 | upload the rest; send the WARNING line |
-| a run stopped (disconnect) | `tmux attach -t r3`; if the run died, run the same two lines again (it overwrites only its own new folder) |
+| the connection dropped | log in, paste the two lines of S2, run the status command; the background runs continue |
+| a background run failed (status `0`, log without `timing:`) | send `tail -30` of its log; after Claude's answer run the same two lines again (it overwrites only its own new folder) |
