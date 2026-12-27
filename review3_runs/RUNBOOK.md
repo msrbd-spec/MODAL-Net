@@ -1,61 +1,56 @@
-# Review 3 — server runbook (CPU only, no GPU)
+# Review 3 — server runbook (CPU only, no GPU, no .sh file)
 
-Written 2026-12-24 for the owner. Follow it from top to bottom and tick each box.
+Written 2026-12-24, rewritten 2026-12-27 so that **no `.sh` file is run** and **every upload is a plain copy by hand**. Follow it from top to bottom and tick each box.
 
-**What this run is for.** The supervisor's item 2.1: Messidor-2 was split by image, so 337 of the 349 DEV images are the fellow eye of a TEST image. This run scores Messidor-2 again on the **1,058 TEST images (531 examinations) whose fellow eye is not in DEV** (a sensitivity analysis).
-- DEV, every fitted rule and every other site stay exactly as in Review 2. The check script verifies this.
-- Nothing is trained. All steps run on the CPU and read saved predictions.
+**What this run is for**
 
-**Second purpose: reproducibility files for the public repository.** The `splits/` files now in git are the small synthetic files of the first commit; the real splits exist only on the server. The collect step (C1) also copies, with no run:
-- the real APTOS folds and Messidor-2 DEV/TEST id lists
-- the APTOS test ids
-- the frozen external split lists, which keep only `id_code` and `group` (no image path, no grade)
-- the config of the leave-one-site-out model of Review 1
-
-Claude then puts them in their final places on the Mac.
+1. **Supervisor item 2.1.** Messidor-2 was split by image, so 337 of the 349 DEV images are the fellow eye of a TEST image. The recalibration is scored again on Messidor-2 using only the **1,058 TEST images (531 examinations) whose fellow eye is not in DEV**. This is a sensitivity analysis.
+   - DEV, every fitted rule and every other site stay exactly as in Review 2. A check verifies this.
+2. **Reproducibility for the public repository.** The `splits/` files now on GitHub are small synthetic files from the first commit. The real splits exist only on the server. One short Python step (R3-5) writes the missing files into a single folder that you copy by hand.
+   - The split lists keep only `id_code` and `group`. The server copies also hold image paths and grades, which must not be published.
 
 **General rules**
 - Every command is copy-paste. Server paths are relative to the repo root.
-- **No GPU job.** Every step is `env/bin/python ...` inside tmux, like Review 2.
+- **No GPU job.** Every step is `env/bin/python ...` or a plain shell command inside tmux.
 - Every step writes to a **new** folder `results/master/review3/...`. Nothing of Review 1 or 2 is overwritten.
-- After each step there is a check. If a check fails, stop that step, do not improvise, and send Claude the last 30 lines of its log (`tail -30 outputs/review3/<log>.txt`).
-- Results go to GitHub as plain files (CSV, JSON, YAML, TXT). **No zip.** You copy the folders and drag them into the browser.
+- If a check fails, stop that step, do not improvise, and send Claude the last 30 lines of its log (`tail -30 outputs/review3/<log>.txt`).
+- Uploads are **plain copies by hand** (WinSCP → PC → GitHub web page). No zip. Upload **only the files listed in section U**; everything else stays on the server.
 
 **Total time:** about 1 to 1.5 hours, most of it waiting for two parallel runs.
 
 | Where | Folder |
 |---|---|
 | Mac repo | `/Users/meheraj/Documents/MODAL-Net` |
-| Server repo root | `/home/sr5/imam.bokhary/project/LTA/Prepare_Data/envs/DR` |
+| Server repo root (`DR/`) | `/home/sr5/imam.bokhary/project/LTA/Prepare_Data/envs/DR` |
 | This folder | `MODAL-Net/review3_runs/` (Mac) = `DR/review3_runs/` (server) |
 | Upload target | GitHub `msrbd-spec/MODAL-Net`, branch `main`, folder `review3_outputs/` |
 
 **Files in this folder**
 
-| File | Run where | What it does |
+| File | Use | What it does |
 |---|---|---|
 | `RUNBOOK.md` | read | this guide |
 | `review3_code.tgz` | server | the 3 new or changed code files (tested by Claude) |
 | `review3_code.md5` | server | md5 of those 3 files |
 | `review3_base.md5` | server | md5 of the 12 server files the new code was built on (checked **before** unpacking) |
-| `server_verify_bundle.sh` | server | checks files against an md5 list and that the server Python (3.9) compiles them |
 | `check_review3.py` | server | quick checks after the runs (reads CSV/JSON only) |
-| `collect_review3_outputs.sh` | server | copies only the needed result files into `review3_upload/` |
+| `export_repro.py` | server | writes the reproducibility files into one folder (reads splits and configs only) |
 
 **What changed in the code.** The old behaviour is unchanged unless the new option is given.
 
 | File | Change |
 |---|---|
-| `tools/recalibration_suite.py` | New option `--test_subset ds=file.csv` that scores dataset `ds` only on the TEST images listed in the file. The stored head fine-tuning predictions are checked on the full TEST split, then restricted. |
-| `tools/review3_messidor_clean_test.py` | New tool that writes the list of Messidor-2 TEST images whose examination has no image in DEV. |
+| `tools/recalibration_suite.py` | New option `--test_subset ds=file.csv` that scores dataset `ds` only on the listed TEST images. The stored head fine-tuning predictions are checked on the full TEST split, then restricted. |
+| `tools/review3_messidor_clean_test.py` | New tool that lists the Messidor-2 TEST images whose examination has no image in DEV. |
 | `tests/test_review3_tools.py` | New: 6 tests for both. |
 
 **Progress overview**
 
 - [ ] S1–S5 Preparation (≈ 20–30 min, tests included)
 - [ ] R3-1 clean TEST list (≈ 10 s)
-- [ ] R3-2 and R3-3 recalibration runs, **in parallel** in two tmux windows (≈ 30–60 min wall clock)
-- [ ] R3-4 check, C1 collect, U1–U3 upload (≈ 15 min)
+- [ ] R3-2 and R3-3 recalibration runs, **in parallel** in two tmux windows (≈ 30–60 min)
+- [ ] R3-4 check, R3-5 reproducibility export (≈ 1 min)
+- [ ] U1–U4 copy by hand and upload (≈ 15 min)
 
 **What can run in parallel, what must wait**
 
@@ -65,7 +60,8 @@ S1 → S2 → S3 → S4 → S5 (tests)
                               └→ start together:
                                    window 1: R3-2 recalibration, 4 models, clean Messidor-2 TEST   (30–60 min)
                                    window 2: R3-3 recalibration, main model + SUSTech-SYSU, clean   (30–60 min)
-                         both done → R3-4 check → C1 collect → U1–U3 upload
+                              └→ window 0, any time: R3-5 reproducibility export (seconds)
+                         R3-2 and R3-3 done → R3-4 check → U1–U4 upload
 ```
 
 ---
@@ -74,7 +70,6 @@ S1 → S2 → S3 → S4 → S5 (tests)
 
 ### S1 — Mac → PC → server: copy this folder (≈ 5 min)
 
-- [ ] On the Mac, run `git pull` first (section P at the end), so `review3_runs/` is there.
 - [ ] Copy the whole `MODAL-Net/review3_runs/` folder from the Mac to the PC, as you did for Review 2.
 - [ ] In WinSCP, set the right panel to `/home/sr5/imam.bokhary/project/LTA/Prepare_Data/envs/DR` and drag the folder `review3_runs` into it.
   Result: `DR/review3_runs/review3_code.tgz`, `DR/review3_runs/RUNBOOK.md`, ...
@@ -106,19 +101,21 @@ S1 → S2 → S3 → S4 → S5 (tests)
   ls results/master/recal_r1/head_preds | head -3; ls results/master/recal_unseen/head_preds | head -3
   ls results/phase3b_joint/p3b_joint/predictions_messidor_{dev,test}.npz
   ls -d results/phase4j_label_loss results/phase10_ms_ddr results/phase10_ms_deepdrid
+  ls splits/aptos_folds.json splits/messidor_dev_ids.json splits/messidor_test_ids.json splits/external/ datasets/APTOS_19/test.csv
+  ls -d checkpoints/p3b_joint_on_*
   ```
 - Expected: every `ls` prints names, and there is no `No such file`.
 - If anything is missing, stop and tell Claude which line.
 
-### S4 — Server: check, back up, unpack, verify (≈ 2 min)
+### S4 — Server: check, back up, unpack, verify (≈ 2 min; plain commands, no .sh)
 
 - [ ] **a. Check that the server code is the version Claude built on** (before unpacking!):
   ```bash
-  sed -i 's/\r$//' review3_runs/*.sh review3_runs/*.md5
-  bash review3_runs/server_verify_bundle.sh review3_runs/review3_base.md5 2>&1 | tee outputs/review3/s4a_base_check.txt
+  sed -i 's/\r$//' review3_runs/*.md5
+  md5sum -c review3_runs/review3_base.md5 2>&1 | tee outputs/review3/s4a_base_check.txt
   ```
-  Expected last line: `BUNDLE OK: all 12 files match review3_base.md5 and compile with Python 3.9...`
-  If a file shows `FAILED`, stop and send Claude `outputs/review3/s4a_base_check.txt`. It means the server has a different version of that file.
+  Expected: 12 lines, each ending in `: OK`.
+  If any line says `FAILED`, stop and send Claude `outputs/review3/s4a_base_check.txt`. It means the server has a different version of that file.
 - [ ] **b. Back up the one file that will be replaced:**
   ```bash
   tar czf review3_runs/backup_before_review3.tgz tools/recalibration_suite.py && ls -l review3_runs/backup_before_review3.tgz
@@ -127,10 +124,11 @@ S1 → S2 → S3 → S4 → S5 (tests)
 - [ ] **c. Unpack and verify:**
   ```bash
   tar xzf review3_runs/review3_code.tgz
-  bash review3_runs/server_verify_bundle.sh 2>&1 | tee outputs/review3/s4c_bundle_check.txt
+  md5sum -c review3_runs/review3_code.md5 2>&1 | tee outputs/review3/s4c_bundle_check.txt
+  env/bin/python -m py_compile tools/recalibration_suite.py tools/review3_messidor_clean_test.py tests/test_review3_tools.py review3_runs/check_review3.py review3_runs/export_repro.py && echo "COMPILE OK" | tee -a outputs/review3/s4c_bundle_check.txt
   ```
-  Expected last line: `BUNDLE OK: all 3 files match review3_code.md5 and compile with Python 3.9...`
-  If it says `BUNDLE NOT OK`, do not run anything and send Claude `review3_runs/bundle_verify.txt`.
+  Expected: 3 lines ending in `: OK`, then `COMPILE OK`.
+  If you see `FAILED` or any Python error, do not run anything and send Claude `outputs/review3/s4c_bundle_check.txt`.
 
 ### S5 — Server: tests (≈ 5–15 min)
 
@@ -196,7 +194,6 @@ Press `Ctrl-b c` twice, then paste the two login lines from S2 in each window.
   - `merged 405 rows of ...`
   - `attached stored head predictions for 25 ...`
   - last: `timing: ... total ... s`
-- This is the Review-2 command R2-8 with the same three additions.
 
 ### R3-4 — Check (window 0, after R3-2 and R3-3 have both ended, ≈ 10 s)
 
@@ -213,86 +210,85 @@ Press `Ctrl-b c` twice, then paste the two login lines from S2 in each window.
     - one or four lines `... Messidor-2 QWK all TEST -> clean TEST: ...` (information only)
     - `note "TEST restricted to 1058 of 1395" present -> OK`
   - last line: `ALL CHECKS OK`
-- If you see `CHECK (tell Claude)` or `NOT FOUND`, still upload (C1, U1–U3), and tell Claude the line.
+- If you see `CHECK (tell Claude)` or `NOT FOUND`, still upload (section U), and tell Claude the line.
 
----
-
-## C. Collect (server, ≈ 1 min)
+### R3-5 — Reproducibility export (window 0, any time after S5, ≈ 5 s)
 
 - [ ] Run:
   ```bash
-  bash review3_runs/collect_review3_outputs.sh
+  env/bin/python review3_runs/export_repro.py 2>&1 | tee outputs/review3/r3_5_export_repro.txt
   ```
-- Expected end: `collected ... files into .../DR/review3_upload  (... M)` and `ALL FILES FOUND.` That is about 40 files: 12 result files, about 7 logs, and about 20 small reproducibility files.
-- The script prints one line `reproducibility: ...` per split file. Every split CSV must show `columns ['id_code', 'group']`; only `exclusions.csv` keeps its own columns.
-- If it prints `WARNING: a server path (/home/...) is inside these files`, do not upload `reproducibility/`. Upload the rest and tell Claude.
-- If you see `SOME FILES MISSING`, upload what is there and tell Claude the lines of `review3_upload/MISSING.txt`.
-
-**What is collected, and where each file goes on GitHub**
-
-Server root = `DR/` = `/home/sr5/imam.bokhary/project/LTA/Prepare_Data/envs/DR`.
-GitHub root = `https://github.com/msrbd-spec/MODAL-Net/tree/main/`.
-
-| Server file (`DR/...`) | Copied by C1 to (`DR/...`) | GitHub path |
-|---|---|---|
-| `results/master/review3/messidor_clean/messidor_test_clean.csv` | `review3_upload/messidor_clean/messidor_test_clean.csv` | `review3_outputs/messidor_clean/messidor_test_clean.csv` |
-| `results/master/review3/messidor_clean/messidor_clean_report.json` | `review3_upload/messidor_clean/messidor_clean_report.json` | `review3_outputs/messidor_clean/messidor_clean_report.json` |
-| `results/master/review3/recal_r1_exam_clean/recal_summary.csv` | `review3_upload/recal_r1_exam_clean/recal_summary.csv` | `review3_outputs/recal_r1_exam_clean/recal_summary.csv` |
-| `results/master/review3/recal_r1_exam_clean/recal_compare.csv` | `review3_upload/recal_r1_exam_clean/recal_compare.csv` | `review3_outputs/recal_r1_exam_clean/recal_compare.csv` |
-| `results/master/review3/recal_r1_exam_clean/recal_notes.csv` | `review3_upload/recal_r1_exam_clean/recal_notes.csv` | `review3_outputs/recal_r1_exam_clean/recal_notes.csv` |
-| `results/master/review3/recal_r1_exam_clean/ordinal_discrimination.csv` | `review3_upload/recal_r1_exam_clean/ordinal_discrimination.csv` | `review3_outputs/recal_r1_exam_clean/ordinal_discrimination.csv` |
-| `results/master/review3/recal_r1_exam_clean/binary_operating_points.csv` | `review3_upload/recal_r1_exam_clean/binary_operating_points.csv` | `review3_outputs/recal_r1_exam_clean/binary_operating_points.csv` |
-| `results/master/review3/recal_unseen_exam_clean/recal_summary.csv` | `review3_upload/recal_unseen_exam_clean/recal_summary.csv` | `review3_outputs/recal_unseen_exam_clean/recal_summary.csv` |
-| `results/master/review3/recal_unseen_exam_clean/recal_compare.csv` | `review3_upload/recal_unseen_exam_clean/recal_compare.csv` | `review3_outputs/recal_unseen_exam_clean/recal_compare.csv` |
-| `results/master/review3/recal_unseen_exam_clean/recal_notes.csv` | `review3_upload/recal_unseen_exam_clean/recal_notes.csv` | `review3_outputs/recal_unseen_exam_clean/recal_notes.csv` |
-| `results/master/review3/recal_unseen_exam_clean/ordinal_discrimination.csv` | `review3_upload/recal_unseen_exam_clean/ordinal_discrimination.csv` | `review3_outputs/recal_unseen_exam_clean/ordinal_discrimination.csv` |
-| `results/master/review3/recal_unseen_exam_clean/binary_operating_points.csv` | `review3_upload/recal_unseen_exam_clean/binary_operating_points.csv` | `review3_outputs/recal_unseen_exam_clean/binary_operating_points.csv` |
-| `review3_runs/bundle_verify.txt` | `review3_upload/logs/bundle_verify.txt` | `review3_outputs/logs/bundle_verify.txt` |
-| `outputs/review3/*.txt` (all logs: `s4a_base_check.txt`, `s4c_bundle_check.txt`, `s5_tests.txt`, `r3_1_messidor_clean.txt`, `r3_2_recal_r1_exam_clean.txt`, `r3_3_recal_unseen_exam_clean.txt`, `r3_4_check.txt`) | `review3_upload/logs/` (same names) | `review3_outputs/logs/` (same names) |
-| `splits/aptos_folds.json` | `review3_upload/reproducibility/splits/aptos_folds.json` | `review3_outputs/reproducibility/splits/aptos_folds.json` |
-| `splits/messidor_dev_ids.json` | `review3_upload/reproducibility/splits/messidor_dev_ids.json` | `review3_outputs/reproducibility/splits/messidor_dev_ids.json` |
-| `splits/messidor_test_ids.json` | `review3_upload/reproducibility/splits/messidor_test_ids.json` | `review3_outputs/reproducibility/splits/messidor_test_ids.json` |
-| `datasets/APTOS_19/test.csv` (only its id column is written) | `review3_upload/reproducibility/splits/aptos_test_ids.csv` | `review3_outputs/reproducibility/splits/aptos_test_ids.csv` |
-| `splits/external/*.csv` (for example `messidor_dev.csv`, `ddr_train.csv`, `ddr_dev.csv`, `ddr_test.csv`, `deepdrid_*.csv`, `idrid_*.csv`, `sustech_*.csv`, `exclusions.csv`; split files keep only `id_code`, `group`) | `review3_upload/reproducibility/splits_external/` (same names) | `review3_outputs/reproducibility/splits_external/` (same names) |
-| `splits/external/*.json` (for example `manifest.json`) | `review3_upload/reproducibility/splits_external/` (same names) | `review3_outputs/reproducibility/splits_external/` (same names) |
-| `checkpoints/p3b_joint_on_*/config_snapshot.yaml` (one file per model) | `review3_upload/reproducibility/configs/p3b_joint_on_<name>.yaml` | `review3_outputs/reproducibility/configs/p3b_joint_on_<name>.yaml` |
-
-The following are **not uploaded, on purpose**: `recal_draws.csv`, `recal_fitted.csv`, `prevalence_estimates.csv`, the `figures/` folders, the copied `fewshot_head_draws.csv`, and any `.npz`. Claude does not need them.
-
-If C1 cannot be used for some reason, you can copy the same files by hand. Use the table above: the left column is where each file is on the server, the right column is where it goes on GitHub. The one exception is `splits/external/*.csv`: never copy these by hand, because the server copies hold image paths. Only C1 writes the safe version.
+- Expected:
+  - a `written:` list with:
+    - `splits/aptos_folds.json` (about 3,296 ids over 5 folds)
+    - `splits/messidor_dev_ids.json` (`ids: 349`)
+    - `splits/messidor_test_ids.json` (`ids: 1395`)
+    - `splits/aptos_test_ids.csv` (`366 ids ...`)
+    - one `splits_external/<site>_<split>.csv` per split, each `columns ['id_code', 'group']`
+    - one `configs/p3b_joint_on_<arm>.yaml` per leave-one-site-out model
+  - `skipped: ... identical to the copy already on GitHub` for `exclusions.csv` and `manifest.json` (if they differ, they are written instead; that is fine)
+  - last line: `... files in results/master/review3/reproducibility/  ->  OK`
+- If a line starts with `WARNING`, that file was **not** written. Upload the rest and tell Claude the line.
 
 ---
 
-## U. Upload to GitHub (PC, ≈ 10 min). No zip, plain copy.
+## U. Upload by hand (≈ 15 min). Plain copy, no zip, only these files.
 
-### U1 — Server → PC
+### U1 — What to upload (complete list; nothing else)
 
-- [ ] In WinSCP, in `DR/`, drag the folder `review3_upload` to the PC (for example to the Desktop). This is a plain copy of the folder.
+Server root `DR/` = `/home/sr5/imam.bokhary/project/LTA/Prepare_Data/envs/DR`.
+GitHub root = `https://github.com/msrbd-spec/MODAL-Net/tree/main/`.
 
-### U2 — PC → GitHub (web upload, no git needed)
+| # | Server file (`DR/...`) | GitHub path |
+|---|---|---|
+| 1 | `results/master/review3/messidor_clean/messidor_clean_report.json` | `review3_outputs/messidor_clean/messidor_clean_report.json` |
+| 2 | `results/master/review3/recal_r1_exam_clean/recal_summary.csv` | `review3_outputs/recal_r1_exam_clean/recal_summary.csv` |
+| 3 | `results/master/review3/recal_r1_exam_clean/recal_compare.csv` | `review3_outputs/recal_r1_exam_clean/recal_compare.csv` |
+| 4 | `results/master/review3/recal_unseen_exam_clean/recal_summary.csv` | `review3_outputs/recal_unseen_exam_clean/recal_summary.csv` |
+| 5 | `results/master/review3/recal_unseen_exam_clean/recal_compare.csv` | `review3_outputs/recal_unseen_exam_clean/recal_compare.csv` |
+| 6 | the folder `outputs/review3/`: its `.txt` logs `s4a_base_check.txt`, `s4c_bundle_check.txt`, `s5_tests.txt`, `r3_1_messidor_clean.txt`, `r3_2_recal_r1_exam_clean.txt`, `r3_3_recal_unseen_exam_clean.txt`, `r3_4_check.txt`, `r3_5_export_repro.txt` | `review3_outputs/logs/` (same names) |
+| 7 | the **whole folder** `results/master/review3/reproducibility/`, i.e. everything R3-5 wrote: subfolders `splits/`, `splits_external/`, `configs/` | `review3_outputs/reproducibility/` (same subfolders and names) |
 
-- [ ] Open https://github.com/msrbd-spec/MODAL-Net/tree/main/review3_outputs, signed in as `msrbd-spec`. You will see `README.md`. This folder exists after your push in section P.
+The largest file is `recal_r1_exam_clean/recal_compare.csv`, about 12 MB, which is under GitHub's 25 MB limit.
+
+**Do NOT upload.** These are either already on GitHub or not needed:
+- `messidor_test_clean.csv`: it can be rebuilt from the Review-2 examination file already on GitHub.
+- `recal_notes.csv`, `ordinal_discrimination.csv`, `binary_operating_points.csv`, `recal_draws.csv`, `recal_fitted.csv`, `prevalence_estimates.csv`.
+- the `figures/` folders and the copied `fewshot_head_draws.csv`.
+- any `.npz`, and `review3_runs/backup_before_review3.tgz`.
+- **anything from `splits/` or `checkpoints/` directly.** The server copies of `splits/external/*.csv` contain image paths and grades. Only the cleaned copies that R3-5 writes in item 7 may be uploaded.
+- `splits/external/exclusions.csv` and `manifest.json`: already on GitHub, unless R3-5 wrote new copies into item 7.
+
+### U2 — Server → PC (WinSCP)
+
+- [ ] On the PC, make an empty folder `review3_outputs` (for example on the Desktop). Inside it, make four empty folders: `messidor_clean`, `recal_r1_exam_clean`, `recal_unseen_exam_clean` and `logs`.
+- [ ] In WinSCP, copy items 1 to 5 of the table into the matching PC folders:
+  - item 1 into `messidor_clean`
+  - items 2–3 into `recal_r1_exam_clean`
+  - items 4–5 into `recal_unseen_exam_clean`
+- [ ] Copy the `.txt` files of item 6 (`DR/outputs/review3/`) into `logs`.
+- [ ] Drag the whole folder of item 7 (`DR/results/master/review3/reproducibility`) into the PC folder `review3_outputs`. The result is `review3_outputs/reproducibility/splits/...`, `.../splits_external/...` and `.../configs/...`.
+- [ ] The PC folder `review3_outputs` now holds exactly 5 subfolders: `messidor_clean`, `recal_r1_exam_clean`, `recal_unseen_exam_clean`, `logs` and `reproducibility`.
+
+### U3 — PC → GitHub (web upload, no git needed)
+
+- [ ] Open https://github.com/msrbd-spec/MODAL-Net/tree/main/review3_outputs, signed in as `msrbd-spec`. You will see `README.md`.
 - [ ] Click **Add file → Upload files**.
-- [ ] Open the PC folder `review3_upload`. Select the **five subfolders inside it** (`messidor_clean`, `recal_r1_exam_clean`, `recal_unseen_exam_clean`, `logs`, `reproducibility`) and drag them **together** onto the GitHub page.
-  - Do not drag the `review3_upload` folder itself, because that would add one extra folder level.
-  - Leave `MISSING.txt` out unless it has lines.
+- [ ] Open the PC folder `review3_outputs`. Select its **five subfolders** and drag them **together** onto the GitHub page. Do not drag the `review3_outputs` folder itself, because that would add one extra folder level.
 - [ ] Wait until every file is listed. Commit message: `review3 outputs`. Choose **Commit directly to the main branch**, then click **Commit changes**.
-- [ ] Check https://github.com/msrbd-spec/MODAL-Net/tree/main/review3_outputs. It must now show the 5 subfolders next to `README.md`. Examples of correct paths are `review3_outputs/recal_r1_exam_clean/recal_summary.csv` and `review3_outputs/reproducibility/splits_external/ddr_test.csv`.
-- If the browser does not keep the folders (only files appear, without their subfolder), use Chrome or Edge. If it still does not work, upload each subfolder's files into a folder created by typing its name in the GitHub file-name box (e.g. type `recal_r1_exam_clean/` first), or tell Claude.
+- [ ] Check https://github.com/msrbd-spec/MODAL-Net/tree/main/review3_outputs. It must show the 5 subfolders next to `README.md`. Examples of correct paths are `review3_outputs/recal_r1_exam_clean/recal_summary.csv` and `review3_outputs/reproducibility/splits_external/ddr_test.csv`.
+- If the browser does not keep the folders (only files appear, without their subfolder), use Chrome or Edge. If it still does not work, tell Claude.
 
-### U3 — Tell Claude
+### U4 — Tell Claude
 
 - [ ] On the Mac, run:
   ```bash
   cd /Users/meheraj/Documents/MODAL-Net && git pull --no-rebase --no-edit https://github.com/msrbd-spec/MODAL-Net.git main
   ```
-- [ ] Tell Claude **"review-3 results pushed"** and paste the output of R3-4 (`cat outputs/review3/r3_4_check.txt` on the server).
-
----
-
-## P. Before S1: push the new code from the Mac (owner, once)
-
-Claude has already put the code and this folder on the Mac. Push them to GitHub first. The section "Commands" in Claude's chat reply has the exact lines.
+- [ ] Tell Claude **"review-3 results pushed"**. Claude then:
+  - checks the logs
+  - moves the reproducibility files to their final places (the real `splits/` replaces the synthetic one)
+  - gives you one push command
 
 ---
 
@@ -300,23 +296,24 @@ Claude has already put the code and this folder on the Mac. Push them to GitHub 
 
 | Comment | Step | Output (`review3_outputs/...`) | What it answers |
 |---|---|---|---|
-| 2.1 Messidor-2 fellow eyes in DEV and TEST | R3-1 | `messidor_clean/*` | How many DEV images are fellow eyes of TEST images; which TEST images have no fellow eye in DEV |
+| 2.1 Messidor-2 fellow eyes in DEV and TEST | R3-1 | `messidor_clean/messidor_clean_report.json` | How many DEV images are fellow eyes of TEST images; size of the clean TEST set |
 | 2.1 | R3-2 | `recal_r1_exam_clean/*` | Every recalibration rule of the 4 models, with Messidor-2 scored only on the clean TEST images; mean with and without Messidor-2 |
 | 2.1 | R3-3 | `recal_unseen_exam_clean/*` | The same for the main model with SUSTech-SYSU (tables of the main text) |
+| Public code release | R3-5 | `reproducibility/*` | Real splits (ids only), APTOS test ids, frozen external split lists, LOSO model configs |
 | 2.2 Stage-1 backbone on DEV | none | — | Answered from existing files (no stored stage-1 predictions exist) |
 | 2.3 Boumeshed Table 9 | none | — | Writing only (checked against the paper) |
 | Minor: margin, AI declaration | none | — | Writing only |
-| Public code release (reproducibility) | C1 | `reproducibility/*` | Real splits (ids only), APTOS test ids, frozen external split lists, LOSO model config |
 
 ## X. If something goes wrong
 
 | Message / symptom | Fix |
 |---|---|
-| `$'\r': command not found` | `sed -i 's/\r$//' review3_runs/*.sh review3_runs/*.md5`, then run again |
-| `BUNDLE NOT OK` in S4a | stop; send `outputs/review3/s4a_base_check.txt` |
-| `BUNDLE NOT OK` in S4c | stop; send `review3_runs/bundle_verify.txt` |
+| `md5sum: WARNING: ... improperly formatted` | `sed -i 's/\r$//' review3_runs/*.md5`, then run the md5 line again |
+| `FAILED` in S4a | stop; send `outputs/review3/s4a_base_check.txt` |
+| `FAILED` or a Python error in S4c | stop; send `outputs/review3/s4c_bundle_check.txt` |
 | a test `failed` | stop; send `tail -40 outputs/review3/s5_tests.txt` |
 | `--test_subset messidor: ... not found` | R3-1 did not run or failed; run R3-1, then the step again |
-| `--test_subset messidor: ... listed ids are not TEST ids` | stop; send the line to Claude (the split files differ from the examination file) |
+| `--test_subset messidor: ... listed ids are not TEST ids` | stop; send the line to Claude |
 | `--group_override messidor: ... not found` | the Review-2 file is gone; tell Claude |
+| `WARNING` in R3-5 | upload the rest; send the WARNING line |
 | a run stopped (disconnect) | `tmux attach -t r3`; if the run died, run the same two lines again (it overwrites only its own new folder) |
