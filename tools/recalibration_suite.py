@@ -442,6 +442,61 @@ def _test_groups(ds, ids_test, tag, notes):
     return _split_groups(ds, ids_test, 'test', tag, notes)
 
 
+# review 3: dataset -> CSV (column id_code) listing the TEST images to KEEP (--test_subset ds=path; e.g. the
+# Messidor-2 TEST images whose fellow eye is not in DEV). Every TEST metric, interval and stored head prediction
+# of that dataset is then restricted to these images; DEV, every fit and every other dataset are unchanged.
+# Empty = unchanged behaviour.
+TEST_SUBSET = {}
+
+
+def set_test_subset(specs):
+    """Parse ['ds=path', ...] into TEST_SUBSET (checked: file exists, has an id_code column, is not empty)."""
+    TEST_SUBSET.clear()
+    for spec in specs or []:
+        if '=' not in spec:
+            raise ValueError(f'--test_subset {spec!r}: expected dataset=path.csv')
+        ds, path = (x.strip() for x in spec.split('=', 1))
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f'--test_subset {spec!r}: {path} not found')
+        d = pd.read_csv(path, dtype={'id_code': str}, keep_default_na=False)
+        if 'id_code' not in d.columns:
+            raise ValueError(f'--test_subset {spec!r}: {path} needs an id_code column')
+        keep = [str(x) for x in d['id_code'] if str(x) != '']
+        if not keep:
+            raise ValueError(f'--test_subset {spec!r}: {path} lists no image')
+        TEST_SUBSET[ds] = {'path': path, 'ids': keep}
+    return {k: v['path'] for k, v in TEST_SUBSET.items()}
+
+
+def _subset_mask(ds, ids):
+    """Boolean mask over the (sorted) TEST ids of ds for --test_subset; None when ds has no subset. Ids match
+    exactly or by file stem. Every listed id must be a TEST id of the prediction file (else ValueError)."""
+    if ds not in TEST_SUBSET:
+        return None
+    keep = TEST_SUBSET[ds]['ids']
+    ids = np.asarray(ids).astype(str)
+    found = set(ids) | {_stem(i) for i in ids}
+    absent = [k for k in keep if k not in found and _stem(k) not in found]
+    if absent:
+        raise ValueError(f'--test_subset {ds}: {len(absent)} listed ids are not TEST ids of the prediction file '
+                         f'(e.g. {absent[:3]}) in {TEST_SUBSET[ds]["path"]}')
+    kset = set(keep) | {_stem(k) for k in keep}
+    mask = np.array([i in kset or _stem(i) in kset for i in ids], dtype=bool)
+    if not mask.any():
+        raise ValueError(f'--test_subset {ds}: no TEST image kept')
+    return mask
+
+
+def _subset_loaded(S, ids, *arrays):
+    """Restrict a separately loaded TEST prediction file (TTA / BN-adapted) to the --test_subset images of S,
+    when its ids are the full TEST ids; otherwise return it unchanged (the caller's id check then decides)."""
+    m = getattr(S, 'test_mask', None)
+    ids = np.asarray(ids)
+    if m is None or len(ids) != len(m) or not np.array_equal(ids, S.ids_test_full):
+        return (ids,) + tuple(arrays)
+    return (ids[m],) + tuple(np.asarray(a)[m] for a in arrays)
+
+
 # ---------------------------------------------------------------------------
 # Per-tag analysis
 # ---------------------------------------------------------------------------
@@ -468,6 +523,9 @@ class TagResult:
         self.seconds = {}        # stage -> wall-clock seconds
         self.mean_sites = None   # sites of MEAN / MEAN_COMMON / leave-one-site-out pools (None = heldout)
         self.test_ids = {}       # ds -> TEST ids (sorted; the order of every stored prediction)
+        self.test_ids_full = {}  # ds -> all TEST ids of the prediction file (only with --test_subset)
+        self.test_masks = {}     # ds -> boolean mask of the kept TEST images (only with --test_subset)
+        self.full_scorers = {}   # ds -> Scorer of the full TEST split (no bootstrap; head-prediction check only)
 
 
 def _mean_sites(R):
@@ -505,8 +563,21 @@ def analyse_tag(tag, a, ns, notes):
         for split in ('dev', 'test'):
             f = _load_file(_pred_path(exp_dir, ds, split))
             raw_pairs.append((f[3], f[2]))
+        mask = _subset_mask(ds, test[0])
+        if mask is not None:
+            ids_full = test[0]
+            # full-TEST scorer without bootstrap: used ONLY to check stored head predictions against their CSV
+            R.full_scorers[ds] = Scorer(test[1], np.zeros((0, len(test[1]))), 'image')
+            R.test_ids_full[ds], R.test_masks[ds] = ids_full, mask
+            test = tuple(np.asarray(x)[mask] for x in test)
+            notes.add(tag, ds, 'test_subset', f'TEST restricted to {int(mask.sum())} of {len(mask)} images '
+                      f'listed in {TEST_SUBSET[ds]["path"]} (DEV and every fit unchanged)', echo=True)
         sites[ds] = Site(ds, dev, test)
+        if mask is not None:
+            sites[ds].test_mask, sites[ds].ids_test_full = mask, ids_full
         groups, unit = _test_groups(ds, test[0], tag, notes)
+        if mask is not None:
+            unit = f'{unit}; TEST subset {int(mask.sum())}/{len(mask)} images'
         W = cl.cluster_bootstrap_weights(groups, a.B, np.random.default_rng([a.seed, sum(map(ord, ds)), 101]))
         scorers[ds] = Scorer(test[1], W, unit)
         R.units[ds] = unit
@@ -661,6 +732,7 @@ def analyse_tag(tag, a, ns, notes):
                 tta_missing.append(f'{sub}/{ds}')
                 continue
             ids, _, P_tta, _ = _load_file(p)
+            ids, P_tta = _subset_loaded(S, ids, P_tta)
             if not np.array_equal(ids, S.ids_test):
                 for v in ('argmax', 'default_cuts'):
                     det(f'{name}_{v}', 'unlabelled_target', None)
@@ -873,6 +945,7 @@ def bn_prior_methods(tag, ds, S, src, bcts, exp_dir, det, rec, cuts_rec, notes, 
         return {}
     ids_d, _, Pd, _ = _load_file(paths['dev'])                  # the BN DEV labels are never read
     ids_t, _, Pt, _ = _load_file(paths['test'])
+    ids_t, Pt = _subset_loaded(S, ids_t, Pt)
     if not np.array_equal(ids_d, S.ids_dev) or not np.array_equal(ids_t, S.ids_test):
         for m in methods:
             det(m, 'unlabelled_target', None)
@@ -1473,12 +1546,15 @@ def head_refs_available(head_dir, out_dir):
                                  for f in os.listdir(head_dir)) else set()
 
 
-def attach_head_preds(draws_all, results, head_dir, notes):
+def attach_head_preds(draws_all, results, head_dir, notes, recomputed=None):
     """Load the stored TEST predictions of tools/fewshot_head.py (--save_preds) for the MERGED head rows:
     few-label rows (n > 0) -> R.dpred (joint draws x TEST-resample intervals in compare); the all-DEV row
     (n = -1, one draw) -> a deterministic method (R.pred / R.boot / R.full; TEST bootstrap interval, usable as a
     reference). A file is used only when its ids equal the TEST ids of the prediction files and the QWK of every
     stored draw equals the merged row's QWK (same TEST labels and predictions); otherwise a note and skipped.
+    With --test_subset for a dataset, the stored predictions must cover the FULL TEST split (checked against the
+    merged rows on the full split), are then restricted to the kept images, and the metric columns of the merged
+    rows are recomputed on them (row indices added to `recomputed`).
     Returns the number of (tag, dataset, method, n) attached."""
     if not head_dir or not os.path.isdir(head_dir):
         return 0
@@ -1495,18 +1571,35 @@ def attach_head_preds(draws_all, results, head_dir, notes):
                 continue
             with np.load(p, allow_pickle=False) as f:
                 ids, draw, pred = np.asarray(f['ids']).astype(str), np.asarray(f['draw'], int), np.asarray(f['pred'])
-            if not np.array_equal(ids, R.test_ids.get(ds)):
+            sub = ds in getattr(R, 'full_scorers', {})
+            if not np.array_equal(ids, (R.test_ids_full if sub else R.test_ids).get(ds)):
                 notes.add(R.tag, ds, method, f'{p}: TEST ids differ from the prediction files: not attached',
                           echo=True)
                 continue
             sc = R.scorers[ds]
+            check = R.full_scorers[ds] if sub else sc
             q_row = dict(zip(g['draw'].astype(int), g['qwk'].astype(float)))
             preds = {int(d): pred[i].astype(np.int8) for i, d in enumerate(draw)}
-            bad = [d for d, q in q_row.items() if d not in preds or abs(sc.grade(preds[d])['qwk'] - q) > 1e-5]
+            bad = [d for d, q in q_row.items() if d not in preds or abs(check.grade(preds[d])['qwk'] - q) > 1e-5]
             if bad:
                 notes.add(R.tag, ds, method, f'{p}: draws {bad[:5]} missing or QWK differs from '
                           'fewshot_head_draws.csv: not attached', echo=True)
                 continue
+            if sub:
+                m = R.test_masks[ds]
+                preds = {d: v[m] for d, v in preds.items()}
+                pg = [c for c in PER_GRADE_COLS if c in draws_all.columns]
+                for idx, d in zip(g.index, g['draw'].astype(int)):
+                    mets = sc.grade(preds[d])
+                    draws_all.loc[idx, 'n_test'] = sc.n
+                    for col in DRAW_METRICS:
+                        draws_all.loc[idx, col] = float(mets[col])
+                    if pg:
+                        per = sc.per_grade(preds[d], mets)
+                        for col in pg:
+                            draws_all.loc[idx, col] = per[col]
+                    if recomputed is not None:
+                        recomputed.add(idx)
             if n == -1 and method == HEAD_ALL_DEV and len(q_row) == 1:
                 pr = preds[next(iter(q_row))]
                 R.pred[(ds, method)] = pr
@@ -1518,6 +1611,22 @@ def attach_head_preds(draws_all, results, head_dir, notes):
     print(f'recalibration_suite: attached stored head predictions for {attached} (tag, dataset, method, n) '
           f'from {head_dir}')
     return attached
+
+
+def blank_unsubset_head_rows(draws_all, recomputed, notes):
+    """--test_subset: merged head rows of a subset dataset whose metrics were NOT recomputed on the kept images
+    (no stored predictions attached) still hold full-TEST metrics; they are set to NaN (with a note)."""
+    if not TEST_SUBSET or 'method' not in draws_all.columns:
+        return 0
+    head = draws_all['method'].isin([HEAD_METHOD, HEAD_ALL_DEV]) & draws_all['dataset'].isin(list(TEST_SUBSET))
+    idx = [i for i in draws_all.index[head] if i not in recomputed]
+    if idx:
+        cols = list(DRAW_METRICS) + [c for c in PER_GRADE_COLS if c in draws_all.columns]
+        draws_all.loc[idx, cols] = np.nan
+        for (t, ds, m), g in draws_all.loc[idx].groupby(['tag', 'dataset', 'method']):
+            notes.add(t, ds, m, f'--test_subset: {len(g)} head rows without stored TEST predictions could not be '
+                      'restricted to the kept images: set to NaN', echo=True)
+    return len(idx)
 
 
 # ---------------------------------------------------------------------------
@@ -1712,13 +1821,20 @@ def main(argv=None):
     ap.add_argument('--group_override', action='append', default=[],
                     help='dataset=path.csv (columns id_code, group): bootstrap clusters of that dataset taken from '
                          'this file instead of splits/external/<ds>_<split>.csv (repeatable; e.g. Messidor-2 exams)')
+    ap.add_argument('--test_subset', action='append', default=[],
+                    help='dataset=path.csv (column id_code): score that dataset only on the listed TEST images '
+                         '(repeatable; e.g. Messidor-2 TEST images whose fellow eye is not in DEV). DEV, every fit '
+                         'and every other dataset are unchanged; stored head predictions are restricted too')
     a = ap.parse_args(argv)
     try:
         ov = set_group_override(a.group_override)
+        ts = set_test_subset(a.test_subset)
     except (ValueError, FileNotFoundError) as e:
         ap.error(str(e))
     if ov:
         print(f'recalibration_suite: bootstrap groups overridden for {", ".join(f"{k} <- {v}" for k, v in ov.items())}')
+    if ts:
+        print(f'recalibration_suite: TEST restricted for {", ".join(f"{k} <- {v}" for k, v in ts.items())}')
     tags = [t.strip() for t in a.tags.split(',') if t.strip()]
     ns = [int(x) for x in a.ns.split(',') if x.strip()]
     a.datasets = [d.strip() for d in a.datasets.split(',') if d.strip()] or None
@@ -1777,8 +1893,10 @@ def main(argv=None):
     draws = draws[lead + [c for c in draws.columns if c not in lead]]
     draws.round(6).to_csv(os.path.join(a.out_dir, 'recal_draws.csv'), index=False)
     draws_all = merge_fewshot_head(draws, a.out_dir, results, notes)
+    recomputed = set()
     if os.path.isdir(head_dir):
-        attach_head_preds(draws_all, results, head_dir, notes)
+        attach_head_preds(draws_all, results, head_dir, notes, recomputed)
+    blank_unsubset_head_rows(draws_all, recomputed, notes)
     missing_refs = [m for m in refs if m not in REFERENCES and not any((ds, m) in R.boot for R in results
                                                                         for ds in R.sites)]
     if missing_refs:
