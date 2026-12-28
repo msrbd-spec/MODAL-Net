@@ -1,0 +1,10 @@
+S3 (server equivalent of the Mac-side splits_source.csv check):
+-rw-r--r-- 1 imam.bokhary X0104 38423 Dec 14 12:49 datasets/Messidor_2/messidor-2.csv
+-rw-r--r-- 1 imam.bokhary X0104 47988 Aug 11 15:38 datasets/Messidor_2/messidor_data.csv
+external split lists (349 + 1395 ids, external format):
+  350 splits/external/messidor_dev.csv
+ 1396 splits/external/messidor_test.csv
+ 1746 total
+  messidor:
+    images: datasets/Messidor_2/images
+    csv: datasets/Messidor_2/messidor_data.csv
