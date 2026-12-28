@@ -1,0 +1,22 @@
+written:
+  results/master/review3/reproducibility/splits/aptos_folds.json  (ids: {'fold0_val': 660, 'fold0_train': 2636, 'fold1_val': 659, 'fold1_train': 2637, 'fold2_val': 659, 'fold2_train': 2637, 'fold3_val': 659, 'fold3_train': 2637, 'fold4_val': 659, 'fold4_train': 2637})
+  results/master/review3/reproducibility/splits/messidor_dev_ids.json  (ids: 349)
+  results/master/review3/reproducibility/splits/messidor_test_ids.json  (ids: 1395)
+  results/master/review3/reproducibility/splits/aptos_test_ids.csv  (366 ids from datasets/APTOS_19/test.csv)
+  results/master/review3/reproducibility/splits_external/messidor_dev.csv  (349 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/messidor_test.csv  (1395 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/ddr_train.csv  (6260 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/ddr_dev.csv  (2445 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/ddr_test.csv  (3638 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/deepdrid_train.csv  (1200 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/deepdrid_dev.csv  (399 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/deepdrid_test.csv  (399 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/idrid_dev.csv  (413 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/idrid_test.csv  (103 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/sustech_dev.csv  (230 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/sustech_test.csv  (919 rows, columns ['id_code', 'group'])
+  results/master/review3/reproducibility/splits_external/exclusions_sustech.csv  (differs from GitHub or not on GitHub)
+  results/master/review3/reproducibility/splits_external/manifest.json  (differs from GitHub or not on GitHub)
+  results/master/review3/reproducibility/configs/p3b_joint_on_p2b_scaled.yaml  (leave-one-site-out model config)
+skipped: splits/external/exclusions.csv: identical to the copy already on GitHub, not exported
+19 files in results/master/review3/reproducibility/  ->  OK
