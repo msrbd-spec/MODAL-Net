@@ -1,0 +1,13 @@
+tools/recalibration_suite.py: FAILED
+tools/fewshot_head.py: OK
+tools/adaptation_curve.py: OK
+src/evaluation/clinical.py: OK
+src/evaluation/cutpoints.py: OK
+src/evaluation/metrics.py: OK
+src/evaluation/label_shift.py: OK
+src/evaluation/tables.py: OK
+src/utils/config.py: OK
+tests/conftest.py: OK
+tests/test_recal_r1.py: OK
+tests/test_fewshot_head_r1.py: OK
+md5sum: WARNING: 1 computed checksum did NOT match
