@@ -1,0 +1,20 @@
+{
+  "n_images": 1744,
+  "n_dev": 349,
+  "n_test": 1395,
+  "n_exams": 874,
+  "n_exams_dev": 343,
+  "n_exams_test": 868,
+  "exam_sizes": {
+    "1": 4,
+    "2": 870
+  },
+  "n_exams_both_splits": 337,
+  "n_dev_images_fellow_in_test": 337,
+  "n_test_images_fellow_in_dev": 337,
+  "n_exams_one_test_image": 341,
+  "n_test_clean_images": 1058,
+  "n_test_clean_exams": 531,
+  "groups_file": "results/master/review2/messidor_exams/messidor_exam_groups.csv",
+  "exam_file_share": 0.9977064220183486
+}
