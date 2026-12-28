@@ -1,0 +1,203 @@
+nohup: ignoring input
+recalibration_suite: bootstrap groups overridden for messidor <- results/master/review2/messidor_exams/messidor_exam_groups.csv
+recalibration_suite: TEST restricted for messidor <- results/master/review3/messidor_clean/messidor_test_clean.csv
+recalibration_suite: p3b_joint messidor test_subset: TEST restricted to 1058 of 1395 images listed in results/master/review3/messidor_clean/messidor_test_clean.csv (DEV and every fit unchanged)
+recalibration_suite: p3b_joint: 4 held-out sites analysed in 83.6 s (prior bootstrap 32.3 s)
+recalibration_suite: p10d_ce messidor test_subset: TEST restricted to 1058 of 1395 images listed in results/master/review3/messidor_clean/messidor_test_clean.csv (DEV and every fit unchanged)
+recalibration_suite: p10d_ce: 3 held-out sites analysed in 47.6 s (prior bootstrap 10.2 s)
+recalibration_suite: p10q_ce messidor test_subset: TEST restricted to 1058 of 1395 images listed in results/master/review3/messidor_clean/messidor_test_clean.csv (DEV and every fit unchanged)
+recalibration_suite: p10q_ce: 3 held-out sites analysed in 45.7 s (prior bootstrap 7.5 s)
+recalibration_suite: p4j_coralsrc_shared messidor test_subset: TEST restricted to 1058 of 1395 images listed in results/master/review3/messidor_clean/messidor_test_clean.csv (DEV and every fit unchanged)
+recalibration_suite: p4j_coralsrc_shared: no target-adaptation predictions for bn/messidor, tent/messidor, bn/ddr, tent/ddr, bn/deepdrid, tent/deepdrid, bn/idrid, tent/idrid (bn_adapt / tent rows skipped)
+recalibration_suite: p4j_coralsrc_shared: --bn_prior: no BN-adapted DEV/TEST predictions for bn/messidor_dev+test, bn/ddr_dev+test, bn/deepdrid_dev+test, bn/idrid_dev+test (bn_mlls_bcts_* / bn_bbse_quantile rows skipped)
+recalibration_suite: p4j_coralsrc_shared: 4 held-out sites analysed in 53.2 s (prior bootstrap 5.9 s)
+recalibration_suite: merged 810 rows of results/master/review3/recal_r1_exam_clean/fewshot_head_draws.csv
+recalibration_suite: attached stored head predictions for 50 (tag, dataset, method, n) from results/master/recal_r1/head_preds
+
+MEAN external QWK (held-out TEST; per-tag held-out sets) by method:
+tag                                                        p10d_ce  p10q_ce  p3b_joint  p4j_coralsrc_shared
+info                    method                       n                                                     
+none                    argmax                        0      0.801    0.768      0.790                0.804
+                        default_cuts                  0      0.775    0.732      0.796                0.816
+                        source_cuts                   0      0.810    0.784      0.788                0.815
+unlabelled_target       upa                           0      0.767    0.725      0.771                0.785
+                        mlls_bcts_bayes               0      0.625    0.378      0.509                0.630
+                        mlls_bcts_quantile            0      0.682    0.443      0.559                0.661
+                        em_raw_bayes                  0      0.561    0.463      0.555                0.775
+                        em_raw_quantile               0      0.639    0.582      0.614                0.784
+                        bbse_bayes                    0      0.745    0.590      0.679                0.699
+                        bbse_quantile                 0      0.823    0.730      0.770                0.777
+                        mlls_bcts_bagged_quantile     0      0.687    0.444      0.566                0.659
+                        mlls_bcts_shrunk_quantile     0      0.694    0.444      0.566                0.665
+                        bbse_bagged_quantile          0      0.824    0.730      0.770                0.778
+                        bbse_shrunk_quantile          0      0.829    0.734      0.771                0.780
+                        bn_adapt_argmax               0      0.803    0.780      0.816                  NaN
+                        bn_adapt_default_cuts         0      0.808    0.735      0.790                  NaN
+                        tent_argmax                   0      0.819    0.717      0.782                  NaN
+                        tent_default_cuts             0      0.824    0.730      0.784                  NaN
+                        bn_mlls_bcts_quantile         0      0.751    0.459      0.614                  NaN
+                        bn_mlls_bcts_bayes            0      0.678    0.385      0.534                  NaN
+                        bn_bbse_quantile              0      0.835    0.753      0.808                  NaN
+prevalence_oracle       oracle_quantile               0      0.855    0.797      0.828                0.845
+                        oracle_bayes                  0      0.794    0.742      0.774                0.782
+prevalence_other_sites  other_sites_quantile          0      0.731    0.670      0.745                0.755
+prevalence_misspecified misspecified_quantile_tv0.05  0      0.838    0.782      0.816                0.833
+                        misspecified_quantile_tv0.10  0      0.819    0.748      0.789                0.804
+n_labels                fewshot_plain                 100    0.840    0.787      0.822                0.839
+                        fewshot_shrink                100    0.839    0.788      0.821                0.832
+                        fewshot_prev_quantile         100    0.837    0.776      0.811                0.827
+                        fewshot_offset                100    0.789    0.725      0.792                0.827
+                        fewshot_temp                  100    0.801    0.768      0.790                0.804
+                        fewshot_temp_cuts             100    0.783    0.764      0.797                0.809
+                        fewshot_vector                100    0.808    0.779      0.804                0.817
+                        fewshot_g14                   100    0.835    0.777      0.820                0.840
+                        fewshot_sens80                100    0.840    0.786      0.822                0.840
+all_dev_labels          all_dev_cuts                 -1      0.846    0.800      0.833                0.854
+                        all_dev_temp                 -1      0.801    0.768      0.790                0.804
+                        all_dev_temp_cuts            -1      0.781    0.767      0.793                0.810
+                        all_dev_cuts_g14             -1      0.837    0.783      0.819                0.852
+                        all_dev_cuts_sens80          -1      0.846    0.797      0.833                0.854
+n_labels                fewshot_head_ft               100    0.848    0.803      0.841                  NaN
+all_dev_labels          all_dev_head_ft              -1      0.873    0.822      0.857                  NaN
+
+MEAN_COMMON external QWK (datasets common to every tag: messidor,idrid) by method:
+tag                                                        p10d_ce  p10q_ce  p3b_joint  p4j_coralsrc_shared
+info                    method                       n                                                     
+none                    argmax                        0      0.778    0.757      0.760                0.776
+                        default_cuts                  0      0.746    0.712      0.760                0.790
+                        source_cuts                   0      0.782    0.777      0.764                0.788
+unlabelled_target       upa                           0      0.700    0.669      0.681                0.682
+                        mlls_bcts_bayes               0      0.579    0.288      0.326                0.502
+                        mlls_bcts_quantile            0      0.640    0.359      0.397                0.550
+                        em_raw_bayes                  0      0.490    0.394      0.390                0.765
+                        em_raw_quantile               0      0.588    0.560      0.492                0.784
+                        bbse_bayes                    0      0.693    0.555      0.591                0.599
+                        bbse_quantile                 0      0.792    0.716      0.726                0.744
+                        mlls_bcts_bagged_quantile     0      0.644    0.361      0.412                0.546
+                        mlls_bcts_shrunk_quantile     0      0.651    0.360      0.409                0.556
+                        bbse_bagged_quantile          0      0.792    0.715      0.724                0.744
+                        bbse_shrunk_quantile          0      0.800    0.722      0.726                0.747
+                        bn_adapt_argmax               0      0.767    0.768      0.793                  NaN
+                        bn_adapt_default_cuts         0      0.773    0.715      0.741                  NaN
+                        tent_argmax                   0      0.783    0.740      0.783                  NaN
+                        tent_default_cuts             0      0.783    0.736      0.769                  NaN
+                        bn_mlls_bcts_quantile         0      0.690    0.370      0.502                  NaN
+                        bn_mlls_bcts_bayes            0      0.594    0.278      0.347                  NaN
+                        bn_bbse_quantile              0      0.805    0.744      0.781                  NaN
+prevalence_oracle       oracle_quantile               0      0.825    0.780      0.796                0.803
+                        oracle_bayes                  0      0.752    0.724      0.740                0.705
+prevalence_other_sites  other_sites_quantile          0      0.642    0.590      0.629                0.631
+prevalence_misspecified misspecified_quantile_tv0.05  0      0.803    0.765      0.782                0.790
+                        misspecified_quantile_tv0.10  0      0.779    0.737      0.753                0.764
+n_labels                fewshot_plain                 100    0.809    0.772      0.795                0.804
+                        fewshot_shrink                100    0.808    0.772      0.792                0.808
+                        fewshot_prev_quantile         100    0.802    0.764      0.779                0.787
+                        fewshot_offset                100    0.757    0.708      0.752                0.797
+                        fewshot_temp                  100    0.778    0.757      0.760                0.776
+                        fewshot_temp_cuts             100    0.755    0.740      0.762                0.769
+                        fewshot_vector                100    0.783    0.763      0.776                0.773
+                        fewshot_g14                   100    0.803    0.758      0.791                0.806
+                        fewshot_sens80                100    0.809    0.770      0.795                0.804
+all_dev_labels          all_dev_cuts                 -1      0.817    0.788      0.805                0.820
+                        all_dev_temp                 -1      0.778    0.757      0.760                0.776
+                        all_dev_temp_cuts            -1      0.755    0.743      0.754                0.771
+                        all_dev_cuts_g14             -1      0.804    0.766      0.793                0.820
+                        all_dev_cuts_sens80          -1      0.817    0.783      0.805                0.820
+n_labels                fewshot_head_ft               100    0.822    0.794      0.818                  NaN
+all_dev_labels          all_dev_head_ft              -1      0.848    0.811      0.837                  NaN
+
+MEAN_NO_IDRID external QWK (messidor,ddr,deepdrid) by method:
+tag                                                        p3b_joint  p4j_coralsrc_shared
+info                    method                       n                                   
+none                    argmax                        0        0.817                0.823
+                        default_cuts                  0        0.814                0.830
+                        source_cuts                   0        0.804                0.830
+unlabelled_target       upa                           0        0.802                0.812
+                        mlls_bcts_bayes               0        0.500                0.627
+                        mlls_bcts_quantile            0        0.557                0.663
+                        em_raw_bayes                  0        0.525                0.774
+                        em_raw_quantile               0        0.594                0.780
+                        bbse_bayes                    0        0.703                0.704
+                        bbse_quantile                 0        0.792                0.786
+                        mlls_bcts_bagged_quantile     0        0.557                0.656
+                        mlls_bcts_shrunk_quantile     0        0.560                0.666
+                        bbse_bagged_quantile          0        0.791                0.787
+                        bbse_shrunk_quantile          0        0.793                0.787
+                        bn_adapt_argmax               0        0.831                  NaN
+                        bn_adapt_default_cuts         0        0.809                  NaN
+                        tent_argmax                   0        0.784                  NaN
+                        tent_default_cuts             0        0.796                  NaN
+                        bn_mlls_bcts_quantile         0        0.571                  NaN
+                        bn_mlls_bcts_bayes            0        0.504                  NaN
+                        bn_bbse_quantile              0        0.815                  NaN
+prevalence_oracle       oracle_quantile               0        0.849                0.863
+                        oracle_bayes                  0        0.797                0.809
+prevalence_other_sites  other_sites_quantile          0        0.777                0.788
+prevalence_misspecified misspecified_quantile_tv0.05  0        0.836                0.850
+                        misspecified_quantile_tv0.10  0        0.809                0.821
+n_labels                fewshot_plain                 100      0.841                0.856
+                        fewshot_shrink                100      0.842                0.843
+                        fewshot_prev_quantile         100      0.829                0.843
+                        fewshot_offset                100      0.813                0.841
+                        fewshot_temp                  100      0.817                0.823
+                        fewshot_temp_cuts             100      0.818                0.825
+                        fewshot_vector                100      0.826                0.841
+                        fewshot_g14                   100      0.840                0.857
+                        fewshot_sens80                100      0.842                0.856
+all_dev_labels          all_dev_cuts                 -1        0.850                0.869
+                        all_dev_temp                 -1        0.817                0.823
+                        all_dev_temp_cuts            -1        0.817                0.824
+                        all_dev_cuts_g14             -1        0.840                0.865
+                        all_dev_cuts_sens80          -1        0.850                0.869
+n_labels                fewshot_head_ft               100      0.861                  NaN
+all_dev_labels          all_dev_head_ft              -1        0.876                  NaN
+
+MEAN_NO_MESSIDOR external QWK (ddr,deepdrid,idrid) by method:
+tag                                                        p3b_joint  p4j_coralsrc_shared
+info                    method                       n                                   
+none                    argmax                        0        0.783                0.804
+                        default_cuts                  0        0.802                0.820
+                        source_cuts                   0        0.788                0.819
+unlabelled_target       upa                           0        0.799                0.827
+                        mlls_bcts_bayes               0        0.640                0.717
+                        mlls_bcts_quantile            0        0.669                0.734
+                        em_raw_bayes                  0        0.694                0.782
+                        em_raw_quantile               0        0.714                0.788
+                        bbse_bayes                    0        0.715                0.760
+                        bbse_quantile                 0        0.778                0.792
+                        mlls_bcts_bagged_quantile     0        0.679                0.738
+                        mlls_bcts_shrunk_quantile     0        0.675                0.736
+                        bbse_bagged_quantile          0        0.778                0.793
+                        bbse_shrunk_quantile          0        0.779                0.794
+                        bn_adapt_argmax               0        0.816                  NaN
+                        bn_adapt_default_cuts         0        0.804                  NaN
+                        tent_argmax                   0        0.779                  NaN
+                        tent_default_cuts             0        0.782                  NaN
+                        bn_mlls_bcts_quantile         0        0.732                  NaN
+                        bn_mlls_bcts_bayes            0        0.689                  NaN
+                        bn_bbse_quantile              0        0.818                  NaN
+prevalence_oracle       oracle_quantile               0        0.830                0.856
+                        oracle_bayes                  0        0.774                0.805
+prevalence_other_sites  other_sites_quantile          0        0.791                0.805
+prevalence_misspecified misspecified_quantile_tv0.05  0        0.819                0.843
+                        misspecified_quantile_tv0.10  0        0.793                0.814
+n_labels                fewshot_plain                 100      0.820                0.846
+                        fewshot_shrink                100      0.819                0.835
+                        fewshot_prev_quantile         100      0.814                0.838
+                        fewshot_offset                100      0.797                0.834
+                        fewshot_temp                  100      0.783                0.804
+                        fewshot_temp_cuts             100      0.798                0.821
+                        fewshot_vector                100      0.800                0.822
+                        fewshot_g14                   100      0.819                0.846
+                        fewshot_sens80                100      0.820                0.847
+all_dev_labels          all_dev_cuts                 -1        0.835                0.862
+                        all_dev_temp                 -1        0.783                0.804
+                        all_dev_temp_cuts            -1        0.794                0.823
+                        all_dev_cuts_g14             -1        0.815                0.859
+                        all_dev_cuts_sens80          -1        0.835                0.862
+n_labels                fewshot_head_ft               100      0.835                  NaN
+all_dev_labels          all_dev_head_ft              -1        0.852                  NaN
+
+18 notes (NaN / skipped items) -> results/master/review3/recal_r1_exam_clean/recal_notes.csv
+written: results/master/review3/recal_r1_exam_clean/recal_draws.csv, recal_summary.csv, recal_compare.csv, prevalence_estimates.csv, binary_operating_points.csv, ordinal_discrimination.csv, indist_control.csv, aptos_dup_sensitivity.csv, recal_fitted.csv, recal_notes.csv; results/master/review3/recal_r1_exam_clean/figures/fig_recal_levels, fig_recal_misspec, fig_recal_operating_points (.png/.pdf)
+timing: analyse p3b_joint 83.6 s; analyse p10d_ce 47.6 s; analyse p10q_ce 45.7 s; analyse p4j_coralsrc_shared 53.2 s; summarise 16.3 s; compare (incl. joint draws x TEST bootstrap) 53.7 s; other tables 0.7 s; figures 5.5 s; total 308.4 s
