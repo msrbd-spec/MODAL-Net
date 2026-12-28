@@ -1,0 +1,15 @@
+clean TEST list: 1058 images, 531 examinations; DEV images with fellow eye in TEST 337 of 349 -> OK
+review3/recal_r1_exam_clean: other sites, summary rows 724 (of 724) max |change| 0.0e+00; compare rows 18645 (of 18645) max |change| 0.0e+00 -> OK
+  Messidor-2 n_test [1058] -> OK
+  Messidor-2 head fine-tuning rows 15, with a QWK 15 -> OK
+  p10d_ce Messidor-2 QWK all TEST -> clean TEST: argmax 0.833->0.839; all_dev_cuts 0.857->0.865; all_dev_cuts_g14 0.857->0.863; fewshot_head_ft n=100 0.851->0.859; mlls_bcts_quantile 0.606->0.601
+  p10q_ce Messidor-2 QWK all TEST -> clean TEST: argmax 0.805->0.810; all_dev_cuts 0.811->0.811; all_dev_cuts_g14 0.811->0.811; fewshot_head_ft n=100 0.836->0.845; mlls_bcts_quantile 0.065->0.068
+  p3b_joint Messidor-2 QWK all TEST -> clean TEST: argmax 0.802->0.811; all_dev_cuts 0.823->0.829; all_dev_cuts_g14 0.825->0.829; fewshot_head_ft n=100 0.848->0.858; mlls_bcts_quantile 0.229->0.230
+  p4j_coralsrc_shared Messidor-2 QWK all TEST -> clean TEST: argmax 0.804->0.804; all_dev_cuts 0.825->0.830; all_dev_cuts_g14 0.825->0.830; fewshot_head_ft n=100 nan->nan; mlls_bcts_quantile 0.445->0.445
+  note "TEST restricted to 1058 of 1395" present -> OK
+review3/recal_unseen_exam_clean: other sites, summary rows 302 (of 302) max |change| 0.0e+00; compare rows 8170 (of 8170) max |change| 0.0e+00 -> OK
+  Messidor-2 n_test [1058] -> OK
+  Messidor-2 head fine-tuning rows 5, with a QWK 5 -> OK
+  p3b_joint Messidor-2 QWK all TEST -> clean TEST: argmax 0.802->0.811; all_dev_cuts 0.823->0.829; all_dev_cuts_g14 0.825->0.829; fewshot_head_ft n=100 0.848->0.858; mlls_bcts_quantile 0.229->0.230
+  note "TEST restricted to 1058 of 1395" present -> OK
+ALL CHECKS OK
