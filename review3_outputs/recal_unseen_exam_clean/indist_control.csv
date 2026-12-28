@@ -1,0 +1,8 @@
+tag,method,internal_definition,aptos_test_n,prior_tv_error_vs_aptos_test,aptos_test_qwk_argmax,aptos_test_qwk_method,internal_gain,external_gain,net_external_gain,external_sites,note
+p3b_joint,default_cuts,cut-points 0.5..3.5,366,,0.940151,0.930887,-0.009264,0.005965,0.01523,"messidor,ddr,deepdrid,idrid",
+p3b_joint,source_cuts,cut-points fitted on APTOS OOF,366,,0.940151,0.933937,-0.006214,-0.002033,0.004181,"messidor,ddr,deepdrid,idrid",
+p3b_joint,oracle_quantile,quantile cut-points: OOF E with OOF grade shares (in-distribution oracle),366,,0.940151,0.937157,-0.002994,0.038335,0.041329,"messidor,ddr,deepdrid,idrid",
+p3b_joint,mlls_bcts_quantile,"mlls_bcts prior estimated on unlabelled APTOS-test images, quantile cut-points (estimator-bias control)",366,0.06181,0.940151,0.929145,-0.011007,-0.23075,-0.219743,"messidor,ddr,deepdrid,idrid",
+p3b_joint,mlls_bcts_bayes,"mlls_bcts prior estimated on unlabelled APTOS-test images, Bayes correction",366,0.06181,0.940151,0.911772,-0.02838,-0.28087,-0.25249,"messidor,ddr,deepdrid,idrid",
+p3b_joint,bbse_quantile,"bbse prior estimated on unlabelled APTOS-test images, quantile cut-points (estimator-bias control)",366,0.022874,0.940151,0.933768,-0.006383,-0.020025,-0.013642,"messidor,ddr,deepdrid,idrid",
+p3b_joint,bbse_bayes,"bbse prior estimated on unlabelled APTOS-test images, Bayes correction",366,0.022874,0.940151,0.915606,-0.024545,-0.110545,-0.086,"messidor,ddr,deepdrid,idrid",
