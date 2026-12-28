@@ -1,0 +1,4 @@
+images 1744 (DEV 349, TEST 1395); examinations 874 (sizes {'1': 4, '2': 870}); grouped from the exam file: 0.998
+examinations with images in DEV and TEST: 337; DEV images whose fellow eye is in TEST: 337 of 349
+clean TEST (no image of the examination in DEV): 1058 images, 531 examinations
+written: results/master/review3/messidor_clean/messidor_test_clean.csv, messidor_clean_report.json
